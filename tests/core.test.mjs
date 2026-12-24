@@ -5,7 +5,7 @@ import { meshIntegrals } from '../src/core/shape.js';
 import { addedMass, lureAddedMass } from '../src/physics/panel.js';
 import { Lure, X } from '../src/physics/dynamics.js';
 import { cast, dominant, sink, tow } from '../src/physics/scenarios.js';
-import { G } from '../src/physics/forces.js';
+import { fluidForces, G, hydroModel, plateCd90 } from '../src/physics/forces.js';
 import { ellipsoid, lambCoefficients } from '../scripts/reference.mjs';
 
 const near = (a, b, rel, msg = '') => assert.ok(Math.abs(a - b) <= Math.abs(b) * rel + 1e-12, `${msg} ${a} 应接近 ${b}`);
@@ -71,3 +71,18 @@ test('拖曳：带舌板的小胖子同频偏航横滚，俯仰频率为两倍�
   assert.ok(s.moving && !s.rolled); near(dominant(t, f.map(q => q.roll)).f, dominant(t, f.map(q => q.yaw)).f, 0.06); near(s.pitchFreq, 2 * s.freq, 0.1); assert.ok(s.down > 0);
 });
 test('主频率识别', () => { const t = Array.from({ length: 400 }, (_, i) => i * 0.01), q = dominant(t, t.map(v => 3 * Math.sin(2 * Math.PI * 4.3 * v))); near(q.f, 4.3, 0.02); near(q.a, 3, 0.05); });
+test('自由落体且不转动时，轨道对配重没有法向力，也就没有摩擦', () => {
+  const r = evaluate({ ...PRESETS.minnow.p, sMu: 0.2 }), sim = new Lure(r, { rho: 0, nu: 1e-5 }, zero6()), y = sim.state(), dy = new Float64Array(X.n);
+  sim.locked = null; y[X.sd] = -1; y[X.s] -= 0.005; sim.deriv(0, y, dy); assert.ok(Math.abs(dy[X.sd]) < 1e-9, `${dy[X.sd]}`);
+});
+test('配重在一步中途撞止点：质心不跳动，角动量守恒', () => {
+  const r = evaluate({ ...PRESETS.minnow.p, sMu: 0 }), sim = new Lure(r, { rho: 0, nu: 1e-5 }, zero6()), y = sim.state({ v: [0, 1, 0] }), B = sim.ball, h = 1e-3, M = sim.m + B.m;
+  sim.locked = null; y[X.s] = B.x0 - 1e-4; y[X.sd] = 1;
+  const cg = () => { sim.deriv(0, y, new Float64Array(X.n)); const c = [0, 1, 2].map(i => (sim.m * sim.c[i] + B.m * [y[X.s], 0, B.z][i]) / M), R = sim.R; return [0, 1, 2].map(i => y[i] + R[3 * i] * c[0] + R[3 * i + 1] * c[1] + R[3 * i + 2] * c[2]); };
+  const a = cg(); sim.step(0, y, h); assert.equal(sim.locked, 'front'); const b = cg();
+  assert.ok(Math.abs(b[0] - a[0] - B.m / M * h) < 1e-8); assert.ok(Math.abs(b[1] - a[1] - h) < 1e-8);
+});
+test('舌板绕自身纵轴转动时，中心不动也有阻尼', () => {
+  const m = { ...hydroModel(evaluate(PRESETS.crank.p)), strips: [], hooks: [], aft: [] }, l = m.lip, w = 100, v = [0, 1, 2].map(i => -[w * (l.d[1] * l.c[2] - l.d[2] * l.c[1]), w * (l.d[2] * l.c[0] - l.d[0] * l.c[2]), w * (l.d[0] * l.c[1] - l.d[1] * l.c[0])][i]), out = new Float64Array(6);
+  fluidForces(m, v, l.d.map(q => q * w), 998.2, 1e-6, out); near(out[3] * l.d[0] + out[5] * l.d[2], -0.5 * 998.2 * plateCd90(l.AR) * w * w * l.L * l.W ** 4 / 32, 1e-6);
+});

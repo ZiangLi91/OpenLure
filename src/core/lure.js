@@ -22,11 +22,11 @@ const base = {
   slide: false, sD: 6, sN: 2, sA: 32, sB: 78, sZ: -1, sMat: 'tungsten', sHold: 0.15, sMu: 0.2, // 移动配重：直径、个数、前后止点、磁座吸力 N、摩擦系数
 };
 export const PRESETS = {
-  minnow: { name: '远投米诺（重心转移，慢沉）', p: { ...base, H: 18, W: 13, tail: 2.2, slide: true, sD: 5.5, sN: 2, sA: 30, sB: 62, sZ: -2.4, wall: 1.2, w1M: 0.7, w1X: 24, w1Z: -4.2, ribM: 2.06, ribX: 40.6, ribZ: -0.7 } },
-  crank: { name: '深潜小胖子（浮水）', p: { ...base, L: 60, H: 24, W: 17, um: 0.36, nose: 2.2, tail: 1.5, tailH: 0.12, lipL: 26, lipW: 20, lipA: 22, lipT: 1.6, eyeU: 9, hook1M: 1.3, hook1X: 24, hook2M: 1.3, hook2X: 58, w1M: 2.6, w1X: 22, w1Z: -6.8, wall: 1.5, ribM: 1.37, ribX: 25.5, ribZ: -1.4 } },
-  vib: { name: '无舌板颤泳型（VIB）', p: { ...base, L: 65, H: 22, W: 10, um: 0.33, nose: 1.8, tail: 1.5, belly: 0.52, lipL: 0, eyeX: 17, eyeZ: 9, hook1M: 1.1, hook1X: 24, hook2M: 1.1, hook2X: 63, w1M: 3.2, w1X: 17, w1Z: -4.5, w2M: 2, w2X: 26, w2Z: -6, wall: 1.3, ribM: 0.96, ribX: 23.2, ribZ: 0 } },
-  pencil: { name: '水面铅笔', p: { ...base, L: 100, H: 16, W: 15, um: 0.5, nose: 1.8, tail: 1.8, tailH: 0.35, tailW: 0.35, lipL: 0, n: 2, hook1M: 1.3, hook1X: 40, hook2M: 1.3, hook2X: 98, w1M: 2.4, wall: 1.3, w1X: 78, w1Z: -1, ribM: 1.23, ribX: 51.4, ribZ: -0.8, w2M: 0 } },
-  jig: { name: '铁板（铅，30 g 级）', p: { ...base, L: 80, H: 13, W: 6.5, um: 0.55, nose: 1.8, tail: 1.8, tailH: 0.25, tailW: 0.3, n: 1.7, hollow: false, material: 'lead', lipL: 0, hook1M: 0, hook2M: 1.2, hook2X: 81, ribM: -1.09, ribX: 41.6, ribZ: 0 } },
+  minnow: { name: '远投米诺（重心转移，慢沉）', p: { ...base, H: 18, W: 13, tail: 2.2, slide: true, sD: 5.5, sN: 2, sA: 30, sB: 62, sZ: -2.4, wall: 1.2, w1M: 0.7, w1X: 24, w1Z: -4.2, ribM: 2.05, ribX: 40.6, ribZ: -0.7 } },
+  crank: { name: '深潜小胖子（浮水）', p: { ...base, L: 60, H: 24, W: 17, um: 0.36, nose: 2.2, tail: 1.5, tailH: 0.12, lipL: 26, lipW: 20, lipA: 22, lipT: 1.6, eyeU: 9, hook1M: 1.3, hook1X: 24, hook2M: 1.3, hook2X: 58, w1M: 2.6, w1X: 22, w1Z: -6.8, wall: 1.5, ribM: 1.36, ribX: 25.6, ribZ: -1.4 } },
+  vib: { name: '无舌板颤泳型（VIB）', p: { ...base, L: 65, H: 22, W: 10, um: 0.33, nose: 1.8, tail: 1.5, belly: 0.52, lipL: 0, eyeX: 17, eyeZ: 9, hook1M: 1.1, hook1X: 24, hook2M: 1.1, hook2X: 63, w1M: 3.2, w1X: 17, w1Z: -4.5, w2M: 2, w2X: 26, w2Z: -6, wall: 1.3, ribM: 0.95, ribX: 23.1, ribZ: -0.1 } },
+  pencil: { name: '水面铅笔', p: { ...base, L: 100, H: 16, W: 15, um: 0.5, nose: 1.8, tail: 1.8, tailH: 0.35, tailW: 0.35, lipL: 0, n: 2, hook1M: 1.3, hook1X: 40, hook2M: 1.3, hook2X: 98, w1M: 2.4, wall: 1.3, w1X: 78, w1Z: -1, ribM: 1.21, ribX: 51.5, ribZ: -0.8, w2M: 0 } },
+  jig: { name: '铁板（铅，30 g 级）', p: { ...base, L: 80, H: 13, W: 6.5, um: 0.55, nose: 1.8, tail: 1.8, tailH: 0.25, tailW: 0.3, n: 1.7, hollow: false, material: 'lead', lipL: 0, hook1M: 0, hook2M: 1.2, hook2X: 81, ribM: -1.16, ribX: 41.4, ribZ: 0 } },
   balsa: { name: '轻木米诺（浮水）', p: { ...base, L: 80, H: 15, W: 11, tailW: 0.35, hollow: false, material: 'balsa', lipL: 14, lipW: 14, lipA: 55, hook1X: 28, hook2X: 78, hook1M: 0.9, hook2M: 0.9, w1M: 1.2, w1X: 28, w1Z: -3.6 } },
 };
 export const DEFAULTS = PRESETS.minnow.p;
@@ -57,9 +57,18 @@ export function evaluate(input) {
   const cavity = hollow && inner;
   if (p.ribM) parts.push({ name: '内部结构', ...point(p.ribM, [X(p.ribX), 0, p.ribZ], Math.abs(p.ribM) * (p.L / 6) ** 2) });
   let V = body.V; // 排水体积
-  if (l) { const q = solidPart(lipMesh(l), PC); parts.push({ name: '舌板', ...q }); V += q.V; }
+  // 拴线环装在舌板上时，前后两个 1.5 mm 穿线孔必须都在板内
+  const onLip = l && p.eyeU > 0 && l.L >= 4.5, eyeU = onLip ? Math.min(Math.max(p.eyeU, 2.25), l.L - 2.25) : 0;
+  if (onLip && eyeU !== p.eyeU) warnings.push(`舌板上的拴线环要离根部 2.3 到 ${(l.L - 2.25).toFixed(1)} mm，已按 ${eyeU.toFixed(1)} mm 计算。`);
+  if (l && p.eyeU > 0 && !onLip) warnings.push('舌板太短，放不下穿线孔，拴线环改装在身体上。');
+  let wet = null; // 舌板露在身体外的部分，才另外排开水
+  if (l) {
+    const q = solidPart(lipMesh(l), PC); parts.push({ name: '舌板', ...q }); wet = lipOutside(p, l);
+    if (onLip) { const v = Math.PI / 4 * 1.5 ** 2 * l.t; for (const e of [-1.5, 1.5]) { const c = l.root.map((o, i) => o + l.dir[i] * (eyeU + e)); parts.push(negate({ name: '穿线孔', ...point(v * PC / 1000, c) })); wet = { V: wet.V - v, c: wet.c.map((o, i) => (o * wet.V - c[i] * v) / (wet.V - v)) }; } }
+    V += wet.V;
+  }
   // 钩和环：当作挂在身体下缘的质点，也排开自身体积的水
-  const onLip = l && p.eyeU > 0, eyeR = onLip ? l.root.map((v, i) => v + l.dir[i] * Math.min(p.eyeU, l.L - 2) + l.normal[i] * l.t / 2) : [X(p.eyeX), 0, p.eyeZ];
+  const eyeR = onLip ? l.root.map((v, i) => v + l.dir[i] * eyeU + l.normal[i] * l.t / 2) : [X(p.eyeX), 0, p.eyeZ];
   const hooks = [['前钩', p.hook1M, p.hook1X], ['后钩', p.hook2M, p.hook2X]].filter(h => h[1] > 0).map(([name, m, d]) => {
     const s = d / p.L, tail = s > 0.93, q = section(p, Math.min(1, Math.max(0, s))), size = 9 * Math.cbrt(m);
     return { name, m, r: tail ? [-p.L / 2 - size * 0.5, 0, 0] : [X(d), 0, -q.bot - size * 0.5], size, eye: tail ? [-p.L / 2, 0, 0] : [X(d), 0, -q.bot] };
@@ -70,7 +79,7 @@ export function evaluate(input) {
   for (const [name, m, d, z] of [['固定配重 1', p.w1M, p.w1X, p.w1Z], ['固定配重 2', p.w2M, p.w2X, p.w2Z]]) if (m > 0) {
     const rho = MATERIALS[p.wMat].rho, D = Math.cbrt(6 * m / rho * 1000 / Math.PI), r = [X(d), 0, z];
     weights.push({ name, m, r, D }); parts.push({ name, ...point(m, r, 0.1 * m * D * D) });
-    if (!cavity) parts.push(negate({ name: name + '孔', ...point(MATERIALS[p.material].rho * ballVolume(D) / 1000, r, 0) }));
+    if (!cavity) parts.push(negate({ name: name + '孔', ...point(MATERIALS[p.material].rho * ballVolume(D) / 1000, r, 0.1 * MATERIALS[p.material].rho * ballVolume(D) / 1000 * D * D) }));
     if (!inside(r, D / 2)) warnings.push(`${name}（等效球径 ${D.toFixed(1)} mm）放不进身体，请移动位置或换更重的材料。`);
   }
   let slide = null;
@@ -87,8 +96,19 @@ export function evaluate(input) {
     if (!slide) return fixed;
     return combine([fixed2part(fixed), { m: slide.m, r: [slide.x0 + (slide.x1 - slide.x0) * s, 0, slide.z], I: [[slide.k, 0, 0], [0, slide.kt, 0], [0, 0, slide.kt]] }]);
   };
-  const cb = (() => { const b = meshIntegrals(outer), it = [{ V: b.V, c: b.c }]; if (l) { const q = meshIntegrals(lipMesh(l)); it.push(q); } for (const h of hooks) it.push({ V: h.m / 7.85 * 1000, c: h.r }); const v = it.reduce((s, q) => s + q.V, 0); return [0, 1, 2].map(i => it.reduce((s, q) => s + q.V * q.c[i], 0) / v); })();
-  return { ok: !errors.length, errors, warnings: [...new Set(warnings)], p, outer, inner: cavity ? inner : null, lip: l, hooks, weights, slide, eye: eyeR, onLip, parts, fixed, front: state(0), rear: state(1), state, V, cb, area: wettedArea(outer) };
+  const cb = (() => { const b = meshIntegrals(outer), it = [{ V: b.V, c: b.c }]; if (wet) it.push(wet); for (const h of hooks) it.push({ V: h.m / 7.85 * 1000, c: h.r }); const v = it.reduce((s, q) => s + q.V, 0); return [0, 1, 2].map(i => it.reduce((s, q) => s + q.V * q.c[i], 0) / v); })();
+  return { ok: !errors.length, errors, warnings: [...new Set(warnings)], p, outer, inner: cavity ? inner : null, lip: l, hooks, weights, slide, eye: eyeR, onLip, eyeU, lipWet: wet, parts, fixed, front: state(0), rear: state(1), state, V, cb, area: wettedArea(outer) };
+}
+/** 舌板在身体外面的体积和形心：沿板面和厚度取样判断是否在外形内。 */
+function lipOutside(p, l) {
+  let n = 0, all = 0; const c = [0, 0, 0], N = 120, K = 40;
+  for (let i = 0; i < N; i++) for (let j = 0; j < K; j++) for (let k = 0; k < 3; k++) {
+    const u = (i + 0.5) / N * l.L, y = ((j + 0.5) / K - 0.5) * l.W, t = (k - 1) / 3 * l.t, a = u - l.L + l.r, b = Math.abs(y) - l.W / 2 + l.r; if (a > 0 && b > 0 && a * a + b * b > l.r * l.r) continue; all++;
+    const P = [0, 1, 2].map(e => l.root[e] + l.dir[e] * u + l.normal[e] * t + (e === 1 ? y : 0)), s = 0.5 - P[0] / p.L;
+    if (s > 0 && s < 1) { const q = section(p, s); if (Math.abs(P[1] / q.half) ** p.n + Math.abs(P[2] / (P[2] > 0 ? q.top : q.bot)) ** p.n < 1) continue; }
+    n++; for (let e = 0; e < 3; e++) c[e] += P[e];
+  }
+  return { V: l.area * l.t * n / all, c: n ? c.map(v => v / n) : l.centre.slice() };
 }
 const fixed2part = f => ({ m: f.m, r: f.c, I: f.I });
 
@@ -110,7 +130,7 @@ export function rest(r, mass, rho) {
   const under = Math.atan2(r.cb[0] - mass.c[0], r.cb[2] - mass.c[2]); // 重心落到浮心正下方时的俯仰
   if (net >= 0) return { floats: false, net, pitch: under, BG: r.cb[2] - mass.c[2] };
   const N = 160, secs = Array.from({ length: N }, (_, i) => { const q = section(r.p, (i + 0.5) / N); return { x: q.x, poly: Array.from({ length: 40 }, (_, j) => ringPoint(q, r.p.n, j / 40)) }; }), dx = r.p.L / N;
-  const extra = [...(r.lip ? [{ V: r.lip.area * r.lip.t, c: r.lip.centre }] : []), ...r.hooks.map(h => ({ V: h.m / 7.85 * 1000, c: h.r }))];
+  const extra = [...(r.lipWet ? [r.lipWet] : []), ...r.hooks.map(h => ({ V: h.m / 7.85 * 1000, c: h.r }))];
   const need = mass.m / rho * 1e6;
   const at = (th, d) => { // 水面：x sinθ + z cosθ = d
     const s = Math.sin(th), c = Math.cos(th); let V = 0, mx = 0, mz = 0, Iw = 0, Ay = 0;

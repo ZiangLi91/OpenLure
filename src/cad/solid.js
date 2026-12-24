@@ -49,15 +49,15 @@ export function buildParts(r, { pinD = 2, ring = true } = {}) {
   }
   const parts = { left, right };
   if (r.lip) { // 拴线环在舌板上时，前后各一个穿线孔
-    const l = r.lip, hole = d => Manifold.cylinder(20, 0.75, 0.75, 20, true).rotate([0, 90 - p.lipA, 0]).translate(l.root.map((v, i) => v + l.dir[i] * (p.eyeU + d)));
+    const l = r.lip, hole = d => Manifold.cylinder(20, 0.75, 0.75, 20, true).rotate([0, p.lipA, 0]).translate(l.root.map((v, i) => v + l.dir[i] * (r.eyeU + d)));
     parts.lip = solid(lipMesh(l)); if (r.onLip) parts.lip = parts.lip.subtract(hole(-1.5)).subtract(hole(1.5));
   }
-  return { parts, notes, volume: body.volume(), pins, rib: rib0(r, body) };
+  return { parts, notes, volume: left.volume() + right.volume(), pins, rib: rib0(r, [left, right]) };
 }
 /** 实体外壳与设计页简化外壳（外形减内腔、减配重孔）的重量差和差值的重心。 */
-function rib0(r, body) {
-  const g = body.getMesh(), P = [], T = []; for (let i = 0; i < g.vertProperties.length; i += g.numProp) P.push([...g.vertProperties.slice(i, i + 3)]); for (let i = 0; i < g.triVerts.length; i += 3) T.push([...g.triVerts.slice(i, i + 3)]);
-  const q = meshIntegrals({ P, T }), k = MATERIALS[r.p.material].rho / 1000, plan = r.parts.filter(a => a.name === '壳体' || a.name === '内腔' || a.name.endsWith('孔')), m0 = plan.reduce((s, a) => s + a.m, 0), m = q.V * k - m0;
+function rib0(r, halves) {
+  const P = [], T = []; for (const h of halves) { const g = h.getMesh(), o = P.length; for (let i = 0; i < g.vertProperties.length; i += g.numProp) P.push([...g.vertProperties.slice(i, i + 3)]); for (let i = 0; i < g.triVerts.length; i += 3) T.push([...g.triVerts.slice(i, i + 3)].map(v => v + o)); }
+  const q = meshIntegrals({ P, T }), k = MATERIALS[r.p.material].rho / 1000, plan = r.parts.filter(a => a.name === '壳体' || a.name === '内腔' || /^固定配重.*孔$/.test(a.name)), m0 = plan.reduce((s, a) => s + a.m, 0), m = q.V * k - m0;
   const c = i => Math.abs(m) < 0.02 ? 0 : (q.V * k * q.c[i] - plan.reduce((s, a) => s + a.m * a.r[i], 0)) / m; return { m, x: r.p.L / 2 - c(0), z: c(2), total: q.V * k };
 }
 /** 吊环座：[x, z, 朝外方向, 埋入深度, 是否太薄]。深度从 3.4 mm 起，头尾太尖时往里挪到放得下的位置。 */

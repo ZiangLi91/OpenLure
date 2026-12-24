@@ -90,10 +90,14 @@ export class Lure {
       ab = a;
       if (!this.locked) { // 第 7 行：配重沿轨道方向的运动
         const mb = ball.m; M[0 * 7 + 6] = mb; M[4 * 7 + 6] = mb * ball.z; M[6 * 7] = mb; M[6 * 7 + 4] = mb * ball.z; M[48] = mb;
-        const N = Math.hypot(a[1], a[2]); b[6] = a[0] - ball.mu * N * Math.tanh(y[X.sd] / 0.005);
+        b[6] = a[0];
       }
     }
-    solve(M, b, n);
+    if (n === 7) { // 轨道对配重的法向力 N = m·|(a − g) 的横向分量|，a 又与摩擦有关：方程对摩擦是线性的，解两次后迭代
+      const x = y[X.s], mb = ball.m, e = this.e ??= new Float64Array(7), M2 = this.M2 ??= new Float64Array(49), dir = -Math.tanh(y[X.sd] / 0.005); M2.set(M); e.fill(0); e[6] = 1; solve(M, b, 7); solve(M2, e, 7);
+      let fr = 0; for (let i = 0; i < 12; i++) { const s = k => b[k] + fr * e[k]; fr = dir * ball.mu * Math.hypot(mb * (s(1) + s(5) * x - s(3) * ball.z) - ab[1], mb * (s(2) - s(4) * x) - ab[2]); }
+      for (let i = 0; i < 7; i++) b[i] += fr * e[i];
+    } else solve(M, b, n);
     for (let i = 0; i < 6; i++) dy[7 + i] = b[i];
     dy[X.s] = dy[X.sd] = 0;
     if (ball) {
@@ -107,8 +111,17 @@ export class Lure {
     } else dy[X.k] = dy[X.kd] = 0;
     return dy;
   }
-  /** 经典四阶 Runge–Kutta 一步，之后处理配重撞止点或脱离止点。 */
+  /** 推进一步。配重在步内撞到止点时，先求出碰撞时刻，在那里算冲量，再走完剩余时间。 */
   step(t, y, h) {
+    const B = this.ball; if (!B) return this.advance(t, y, h);
+    const y0 = this.y0 ??= new Float64Array(X.n); y0.set(y); const lock = this.locked; this.advance(t, y, h);
+    const s = y[X.s]; if (this.locked || (s < B.x0 && s > B.x1)) return y;
+    const stop = s >= B.x0 ? B.x0 : B.x1; let a = 0, b = h, u = h;
+    for (let i = 0; i < 40; i++) { u = (a + b) / 2; y.set(y0); this.locked = lock; this.advance(t, y, u); if (stop === B.x0 ? y[X.s] >= stop : y[X.s] <= stop) b = u; else a = u; if (Math.abs(y[X.s] - stop) < 1e-10) break; }
+    y[X.s] = stop; this.hit(y); return h - u > 1e-12 ? this.advance(t + u, y, h - u) : y;
+  }
+  /** 经典四阶 Runge–Kutta。 */
+  advance(t, y, h) {
     const n = X.n, k = this.K ??= [0, 1, 2, 3].map(() => new Float64Array(n)), z = this.Z ??= new Float64Array(n);
     this.deriv(t, y, k[0]);
     if (this.locked) { const F = this.stop, B = this.ball; if (B && ((this.locked === 'front' && F > B.hold) || (this.locked === 'rear' && F < 0))) { this.locked = null; y[X.sd] = 0; this.deriv(t, y, k[0]); } }
@@ -117,15 +130,14 @@ export class Lure {
     for (let i = 0; i < n; i++) z[i] = y[i] + h * k[2][i]; this.deriv(t + h, z, k[3]);
     for (let i = 0; i < n; i++) y[i] += h / 6 * (k[0][i] + 2 * k[1][i] + 2 * k[2][i] + k[3][i]);
     const l = Math.hypot(y[3], y[4], y[5], y[6]); for (let i = 3; i < 7; i++) y[i] /= l;
-    const B = this.ball;
-    if (B && !this.locked && (y[X.s] >= B.x0 || y[X.s] <= B.x1)) { // 完全非弹性碰撞，动量守恒
-      const front = y[X.s] >= B.x0; y[X.s] = front ? B.x0 : B.x1;
-      const M = new Float64Array(36), p = new Float64Array(6); this.mass(y, M, 6);
-      for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) p[i] += M[i * 6 + j] * y[7 + j];
-      p[0] += B.m * y[X.sd]; p[4] += B.m * B.z * y[X.sd]; solve(M, p, 6);
-      for (let i = 0; i < 6; i++) y[7 + i] = p[i]; y[X.sd] = 0; this.locked = front ? 'front' : 'rear';
-    }
     return y;
+  }
+  /** 配重停在止点：完全非弹性碰撞，动量和角动量守恒。 */
+  hit(y) {
+    const B = this.ball, front = y[X.s] === B.x0, M = new Float64Array(36), p = new Float64Array(6); this.mass(y, M, 6);
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) p[i] += M[i * 6 + j] * y[7 + j];
+    p[0] += B.m * y[X.sd]; p[4] += B.m * B.z * y[X.sd]; solve(M, p, 6);
+    for (let i = 0; i < 6; i++) y[7 + i] = p[i]; y[X.sd] = 0; this.locked = front ? 'front' : 'rear';
   }
 }
 /** 体上一点的地面坐标位置和速度。 */

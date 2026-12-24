@@ -72,13 +72,13 @@ export function fluidForces(m, v, w, rho, nu, out, shed = 0, info = null) {
   for (const h of m.hooks) { const x = v[0] + w[1] * h.r[2] - w[2] * h.r[1], y = v[1] + w[2] * h.r[0] - w[0] * h.r[2], z = v[2] + w[0] * h.r[1] - w[1] * h.r[0], k = -q * h.A * Math.hypot(x, y, z); add(...h.r, k * x, k * y, k * z); }
   if (m.lip) {
     const l = m.lip, c = l.c, x = v[0] + w[1] * c[2] - w[2] * c[1], y = v[1] + w[2] * c[0] - w[0] * c[2], z = v[2] + w[0] * c[1] - w[1] * c[0], V = Math.hypot(x, y, z);
+    const wn = w[0] * l.d[0] + w[2] * l.d[2], md = -q * plateCd90(l.AR) * Math.abs(wn) * wn * l.L * l.W ** 4 / 32; out[3] += md * l.d[0]; out[5] += md * l.d[2]; // 绕板自身纵轴转动的阻尼，与平动无关
     if (V > 1e-9) {
       const vn = x * l.n[0] + z * l.n[2], vt = x * l.d[0] + z * l.d[2], a = Math.asin(Math.min(1, Math.abs(vn) / V)), CN = plateCN(a, l.AR), F = -q * l.A * CN * V * V * Math.sign(vn);
       const inplane = Math.hypot(vt, y) || 1, e = 0.5 - plateXcp(a), eL = e * l.L * vt / inplane, eW = e * l.W * y / inplane + shed * l.W; // 压力中心移向迎流的一边
       add(c[0] + l.d[0] * eL, eW, c[2] + l.d[2] * eL, F * l.n[0], 0, F * l.n[2]);
-      // 板面摩擦（两面）和横向转动阻尼
+      // 板面摩擦（两面）
       const kf = -q * 2 * l.A * skinFriction(V * l.L / nu) * V; add(...c, kf * vt * l.d[0], kf * y, kf * vt * l.d[2]);
-      const wn = w[0] * l.d[0] + w[2] * l.d[2], md = -q * plateCd90(l.AR) * Math.abs(wn) * wn * l.L * l.W ** 4 / 32; out[3] += md * l.d[0]; out[5] += md * l.d[2];
       if (info) { info.lipF = F; info.lipA = a; info.CN = CN; }
     }
   }

@@ -5,7 +5,7 @@ import { textWidth } from './export.js';
 
 const f1 = v => String(+v.toFixed(1)), f2 = v => String(+v.toFixed(2));
 export function drawingSheet(r, info = {}) {
-  const p = r.p, items = [], nose = Math.max(0, r.lip ? r.lip.root[0] + r.lip.dir[0] * r.lip.L - p.L / 2 : 0), S = [4, 3, 2.5, 2, 1.5, 1, 0.75, 0.5].find(s => (p.L + nose) * s <= 192 && p.H * s <= 62) || 0.5;
+  const p = r.p, items = [], nose = Math.max(0, r.lip ? r.lip.root[0] + r.lip.dir[0] * r.lip.L - p.L / 2 : 0), S = [4, 3, 2.5, 2, 1.5, 1, 0.75, 0.5].find(s => (p.L + nose) * s <= 192 && p.H * s <= 62 && p.W * s <= 40 && (!r.lip || (r.lip.L * s <= 66 && r.lip.W * s <= 52))) || 0.5;
   const line = (x1, y1, x2, y2, layer = 'OUTLINE') => items.push({ t: 'line', x1, y1, x2, y2, layer }), circle = (x, y, R, layer = 'OUTLINE') => items.push({ t: 'circle', x, y, R, layer });
   const text = (x, y, s, h = 3.2, align = 'left', rot = 0) => items.push({ t: 'text', x, y, s, h, align, rot, layer: 'TEXT' });
   const poly = (pts, layer = 'OUTLINE', close = false) => { for (let i = 1; i < pts.length; i++) line(...pts[i - 1], ...pts[i], layer); if (close) line(...pts[pts.length - 1], ...pts[0], layer); };
@@ -39,18 +39,18 @@ export function drawingSheet(r, info = {}) {
   text(cx, top + 25, '侧视图', 4, 'center'); text(cx, Y(p.W / 2) + 4, '俯视图', 4, 'center');
   // 截面
   const cuts = [0.2, p.um, 0.75], bx = 280, sw = p.W * S + 14; cuts.forEach((s, i) => {
-    const c = section(p, s), x0 = bx + Math.min(sw, 44) * i, k = Math.min(S, 36 / p.W), y0 = 232; poly(Array.from({ length: 72 }, (_, j) => { const [y, z] = ringPoint(c, p.n, j / 72); return [x0 + y * k, y0 + z * k]; }), 'OUTLINE', true); line(x0 - 3, y0, x0 + 3, y0, 'CENTER'); line(x0, y0 - 3, x0, y0 + 3, 'CENTER');
+    const c = section(p, s), x0 = bx + Math.min(sw, 44) * i, k = S, y0 = 232; poly(Array.from({ length: 72 }, (_, j) => { const [y, z] = ringPoint(c, p.n, j / 72); return [x0 + y * k, y0 + z * k]; }), 'OUTLINE', true); line(x0 - 3, y0, x0 + 3, y0, 'CENTER'); line(x0, y0 - 3, x0, y0 + 3, 'CENTER');
     const nm = 'ABC'[i]; text(x0, y0 + p.H * (1 - p.belly) * k + 5, `${nm}—${nm}`, 3.5, 'center'); text(x0, y0 - p.H * p.belly * k - 6, `离饵头 ${f1(s * p.L)}`, 2.6, 'center'); const xx = X(c.x); line(xx, Z(c.top) + 1, xx, Z(c.top) + 4, 'THIN'); text(xx, Z(c.top) + 5, nm, 3, 'center'); line(xx, Z(-c.bot) - 1, xx, Z(-c.bot) - 4, 'THIN');
   });
   // 舌板展开
-  if (r.lip) { const l = r.lip, k = Math.min(S, 34 / l.L, 34 / l.W), x0 = 42, y0 = 88; poly(lipOutline(l).map(([u, v]) => [x0 + v * k, y0 - u * k]), 'OUTLINE', true); text(x0, y0 + 10, `舌板展开（聚碳酸酯，厚 ${f1(l.t)}）`, 3, 'center'); dimH(x0 - l.W / 2 * k, x0 + l.W / 2 * k, y0, y0 + 4, f1(l.W)); dimV(y0, y0 - l.L * k, x0 + l.W / 2 * k, x0 + l.W / 2 * k + 8, f1(l.L)); if (r.onLip) for (const d of [-1.5, 1.5]) circle(x0, y0 - (p.eyeU + d) * k, 0.75 * k); text(x0, y0 - l.L * k - 6, `角部圆角 R${f1(l.r)}`, 2.6, 'center'); }
+  if (r.lip) { const l = r.lip, k = S, x0 = 44, y0 = 88; poly(lipOutline(l).map(([u, v]) => [x0 + v * k, y0 - u * k]), 'OUTLINE', true); text(x0, y0 + 10, `舌板展开（聚碳酸酯，厚 ${f1(l.t)}）`, 3, 'center'); dimH(x0 - l.W / 2 * k, x0 + l.W / 2 * k, y0, y0 + 4, f1(l.W)); dimV(y0, y0 - l.L * k, x0 + l.W / 2 * k, x0 + l.W / 2 * k + 8, f1(l.L)); if (r.onLip) for (const d of [-1.5, 1.5]) circle(x0, y0 - (r.eyeU + d) * k, 0.75 * k); text(x0, y0 - l.L * k - 6, `角部圆角 R${f1(l.r)}`, 2.6, 'center'); }
   // 型值表：离饵头距离、上高、下高、半宽
   const tx = 92, ty = 104; text(tx, ty, '型值表（外形，截面为超椭圆，指数 ' + f2(p.n) + '）', 3.2); const cols = [0, 0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
   const row = (y, a) => a.forEach((v, i) => text(tx + 27 * i, y, v, 2.7)); row(ty - 6, ['离饵头', '背高', '腹高', '半宽']); cols.forEach((s, i) => { const c = section(p, s); row(ty - 10.6 - 4.2 * i, [f1(s * p.L), f2(c.top), f2(c.bot), f2(c.half)]); });
   // 部件表
   const bxr = 252; let yy = 176; const put = (a, b) => { text(bxr, yy, a, 2.9); text(bxr + 34, yy, b, 2.9); yy -= 5; }, fromNose = x => f1(p.L / 2 - x);
   text(bxr, yy + 1, '部件和位置（离饵头 / 离轴线高度）', 3.6); yy -= 6;
-  put('拴线环', r.onLip ? `舌板上，离舌板根部 ${f1(p.eyeU)}` : `${fromNose(r.eye[0])} / ${f1(r.eye[2])}`); for (const h of r.hooks) put(h.name + '吊环', `${fromNose(h.eye[0])} / ${f1(h.eye[2])}，钩重 ${f2(h.m)} g`);
+  put('拴线环', r.onLip ? `舌板上，离舌板根部 ${f1(r.eyeU)}` : `${fromNose(r.eye[0])} / ${f1(r.eye[2])}`); for (const h of r.hooks) put(h.name + '吊环', `${fromNose(h.eye[0])} / ${f1(h.eye[2])}，钩重 ${f2(h.m)} g`);
   for (const w of r.weights) put(w.name, `${fromNose(w.r[0])} / ${f1(w.r[2])}，${MATERIALS[p.wMat].name} ${f2(w.m)} g，⌀${f2(w.D)}`);
   if (r.slide) { const s = r.slide; put('移动配重', `${MATERIALS[p.sMat].name} ⌀${f1(s.D)}×${s.N}，共 ${f2(s.m)} g`); put('　前 / 后止点', `${fromNose(s.x0)} / ${fromNose(s.x1)}，高度 ${f1(s.z)}`); }
   put('重心', `${fromNose(r.front.c[0])} / ${f2(r.front.c[2])}${r.slide ? `；配重在后 ${fromNose(r.rear.c[0])}` : ''}`); put('浮心', `${fromNose(r.cb[0])} / ${f2(r.cb[2])}`); put('排水体积', `${f2(r.V / 1000)} cm³`); if (r.inner) put('壁厚', f2(p.wall));

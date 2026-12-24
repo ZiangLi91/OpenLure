@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluate, PRESETS, WATER } from '../src/core/lure.js';
-import { makeSetup, SKIN } from '../src/cfd/setup.js';
+import { Body, makeSetup, SKIN } from '../src/cfd/setup.js';
 import { createRun, toSI } from '../src/cfd/run.js';
 import { schillerNaumann, sphereCd } from '../scripts/reference.mjs';
 
@@ -14,3 +14,4 @@ test('左右对称的来流不产生侧向力，阻力向后', async () => {
   const s = makeSetup(evaluate(PRESETS.minnow.p), { fluid: WATER.fresh, speed: 0.8, cells: 32 }), { sim } = await createRun(s, { gpu: false }); await sim.run(300);
   const o = toSI(s, await sim.run(100)); assert.ok(o.F[0] < 0); assert.ok(Math.abs(o.F[1]) < 0.02 * Math.abs(o.F[0]), `${o.F}`);
 });
+test('很长很平的舌板也在计算区域内', () => { const s = makeSetup(evaluate({ ...PRESETS.crank.p, lipL: 60, lipA: 0 }), { fluid: WATER.fresh, speed: 0.8, cells: 32 }), S = {}; new Body(s).paint(S, s.nx, s.ny, s.nz); assert.ok(S.bx1 < s.nx - 8, `${S.bx1} / ${s.nx}`); });

@@ -4,9 +4,9 @@ import { C, collision, CS2, equilibrium, feq, SPONGE } from './lattice.js';
 import { rot } from './setup.js';
 
 const SCALE = 1e6; // 力的定点放大倍数：总和上限约 2147 格子单位
-const PARAMS = `struct P { n: vec4<i32>, mn: vec4<i32>, mo: vec4<f32>, a: vec4<f32>, // a: tau, U, 步长 h, 自由运动标志
+const PARAMS = `struct P { n: vec4<i32>, mn: vec4<i32>, mo: vec4<f32>, a: vec4<f32>, // a: tau, U, 水平切面的高度, 自由运动标志
  c: vec4<f32>, eye: vec4<f32>, cb: vec4<f32>, anchor: vec4<f32>, // c.w 质量, eye.w 线刚度, cb.w 体积, anchor.w 线长
- k: vec4<f32>, // 线阻尼、重力、虚拟质量
+ k: vec4<f32>, // 线阻尼、重力、虚拟质量、固体格内的流体体积
  Iw: array<vec4<f32>, 3>, Minv: array<vec4<f32>, 3>, If: vec4<f32>, hk: array<vec4<f32>, 2> };`;
 const BODY = 'struct B { pos: vec4<f32>, q: vec4<f32>, v: vec4<f32>, w: vec4<f32>, a: vec4<f32>, al: vec4<f32>, f: vec4<f32>, t: vec4<f32>, fs: vec4<f32>, ts: vec4<f32> };'; // fs、ts：累计的力和力矩，用来取平均
 const ROT = `fn rotm(q: vec4<f32>) -> mat3x3<f32> { let w=q.x; let x=q.y; let y=q.z; let z=q.w;
@@ -56,7 +56,7 @@ const MOVE = `${PARAMS}${BODY}${ROT}
  let d=p.anchor.xyz-b.pos.xyz-e; let len=length(d); let u=d/len; var T=0.0;
  if (len>p.anchor.w) { T=max(0.0,p.eye.w*(len-p.anchor.w)-p.k.x*dot(u,ve)); } b.f.w=T; b.t.w=u.z*T; b.ts.w+=T;
  let m=p.c.w; let V=p.cb.w; let mv=p.k.z; let gB=V*p.k.y; let Tq=cross(e,u*T)+cross(R*(p.cb.xyz-p.c.xyz),vec3<f32>(0.0,0.0,gB));
- let f=F+u*T+vec3<f32>(0.0,0.0,gB-m*p.k.y); let a=(f+(V+mv)*b.a.xyz)/(m+mv);
+ let f=F+u*T+vec3<f32>(0.0,0.0,gB-m*p.k.y); let a=(f+(p.k.w+mv)*b.a.xyz)/(m+mv);
  let w=b.w.xyz; let I=mat3x3<f32>(p.Iw[0].xyz,p.Iw[1].xyz,p.Iw[2].xyz); let Mi=mat3x3<f32>(p.Minv[0].xyz,p.Minv[1].xyz,p.Minv[2].xyz);
  let al=Mi*(RT*(M+Tq)-cross(w,I*w)+p.If.xyz*b.al.xyz);
  let w1=w+al; b.a=vec4(a,0.0); b.al=vec4(al,0.0); b.v=vec4(b.v.xyz+a,0.0); b.w=vec4(w1,0.0); b.pos=vec4(b.pos.xyz+b.v.xyz,0.0);
@@ -68,7 +68,7 @@ const VIEW = `${PARAMS}
 @group(0) @binding(2) var<storage, read_write> O: array<f32>;
 @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) g: vec3<u32>) { // 第 0 层：竖直中面；第 1 层：水平中面
  let nx=p.n.x; let ny=p.n.y; let nz=p.n.z; let N=p.n.w; let x=i32(g.x); let k=i32(g.y); let l=i32(g.z); let m=select(nz,ny,l==1); if (x>=nx||k>=m) { return; }
- let n=select(x+nx*(ny/2+ny*k), x+nx*(k+ny*(nz/2)), l==1); let o=3*(x+nx*k)+select(0,3*nx*nz,l==1);
+ let n=select(x+nx*(ny/2+ny*k), x+nx*(k+ny*i32(round(p.a.z))), l==1); let o=3*(x+nx*k)+select(0,3*nx*nz,l==1);
  ${C.map((_, i) => `let f${i}=A[${i}*N+n];`).join('')} let r=${C.map((_, i) => 'f' + i).join('+')};
  ${[0, 1, 2].map(k => `O[o+${k}]=(${C.map((c, i) => c[k] ? (c[k] > 0 ? '+' : '-') + 'f' + i : '').join('')})/r;`).join('')}
 }`;
@@ -84,7 +84,7 @@ export class GpuLattice {
     g.f = [buf(need, st), buf(need, st)]; const e = equilibrium(1, [-s.U, 0, 0]), one = new Float32Array(N); for (let i = 0; i < 19; i++) { one.fill(e[i]); for (const b of g.f) dev.queue.writeBuffer(b, 4 * i * N, one); }
     g.E = buf(4 * s.map.eps.length, st); dev.queue.writeBuffer(g.E, 0, s.map.eps);
     const P = new ArrayBuffer(18 * 16), i32 = new Int32Array(P), f32 = new Float32Array(P), b = s.body, m = body;
-    i32.set([s.nx, s.ny, s.nz, N, ...s.map.n, 0]); f32.set([...s.map.o, s.map.h, s.tau, s.U, 0, 0, ...b.c, b.m, ...b.eye, m.k, ...b.cb, b.V, ...m.anchor, m.Lead, m.kc, b.g, m.mv, 0], 8);
+    i32.set([s.nx, s.ny, s.nz, N, ...s.map.n, 0]); f32.set([...s.map.o, s.map.h, s.tau, s.U, m.c[2], 0, ...b.c, b.m, ...b.eye, m.k, ...b.cb, b.V, ...m.anchor, m.Lead, m.kc, b.g, m.mv, m.Vi], 8);
     const inv = invert(m.M); for (let j = 0; j < 3; j++) { f32.set(b.I.map(r => r[j]), 36 + 4 * j); f32.set(inv.map(r => r[j]), 48 + 4 * j); } f32.set(m.If.map((v, i) => v + m.Iv[i]), 60);
     s.hooks.slice(0, 2).forEach((h, i) => f32.set([...h.r, h.k], 64 + 4 * i));
     g.P = buf(P.byteLength, U.UNIFORM | U.COPY_DST); dev.queue.writeBuffer(g.P, 0, P);
@@ -103,7 +103,7 @@ export class GpuLattice {
     if (slices) { const c = enc.beginComputePass(); c.setPipeline(this.view); c.setBindGroup(0, this.gView[this.flip]); c.dispatchWorkgroups(Math.ceil(s.nx / 8), Math.ceil(Math.max(s.ny, s.nz) / 8), 2); c.end(); enc.copyBufferToBuffer(this.O, 0, read, 160, this.O.size); }
     enc.copyBufferToBuffer(this.B, 0, read, 0, 160); dev.queue.submit([enc.finish()]); await read.mapAsync(GPUMapMode.READ);
     if (this.lost) throw new Error(this.lost);
-    const all = new Float32Array(read.getMappedRange().slice(0)); read.destroy(); const b = all.subarray(0, 40), k = b[35] || 1;
+    const all = new Float32Array(read.getMappedRange().slice(0)); read.destroy(); const b = all.subarray(0, 40), k = b[35] || 1; dev.queue.writeBuffer(this.P, 56, new Float32Array([b[2]])); // 下次切面跟着重心走
     return { c: [...b.subarray(0, 3)], q: [...b.subarray(4, 8)], F: [b[32] / k, b[33] / k, b[34] / k], M: [b[36] / k, b[37] / k, b[38] / k], T: b[39] / k, dirz: b[27] ? b[31] / b[27] : 0, side: slices ? all.slice(40, 40 + 3 * s.nx * s.nz) : null, top: slices ? all.slice(40 + 3 * s.nx * s.nz) : null };
   }
   /** 松开物体，让它在线的牵引下自由运动。 */
