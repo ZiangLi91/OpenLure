@@ -27,3 +27,4 @@ test('舌板埋进身体的部分不重复排水', () => {
   const p = { ...PRESETS.crank.p, eyeU: 0, hook1M: 0, hook2M: 0 }, a = evaluate(p), b = evaluate({ ...p, lipL: 0 }), l = a.lip, over = b.V + l.area * l.t - a.V; assert.ok(over > 5 && over < 12, `${over}`);
 });
 test('舌板上的拴线环越界时改回板内并提示', () => { const r = evaluate({ ...PRESETS.crank.p, eyeU: 30 }); assert.equal(r.eyeU, 26 - 2.25); assert.ok(r.warnings.some(w => w.includes('拴线环'))); });
+test('穿线孔完全埋在身体里时不影响排水，外露体积不会为负', () => { const r = evaluate({ ...PRESETS.crank.p, lipU: 0.3, lipA: 0, lipW: 2, lipL: 5, eyeU: 2.25 }); assert.ok(r.lipWet.V >= 0, `${r.lipWet.V}`); });

@@ -64,7 +64,11 @@ export function evaluate(input) {
   let wet = null; // 舌板露在身体外的部分，才另外排开水
   if (l) {
     const q = solidPart(lipMesh(l), PC); parts.push({ name: '舌板', ...q }); wet = lipOutside(p, l);
-    if (onLip) { const v = Math.PI / 4 * 1.5 ** 2 * l.t; for (const e of [-1.5, 1.5]) { const c = l.root.map((o, i) => o + l.dir[i] * (eyeU + e)); parts.push(negate({ name: '穿线孔', ...point(v * PC / 1000, c) })); wet = { V: wet.V - v, c: wet.c.map((o, i) => (o * wet.V - c[i] * v) / (wet.V - v)) }; } }
+    if (onLip) { const v = Math.PI / 4 * 1.5 ** 2 * l.t; for (const e of [-1.5, 1.5]) {
+      const c = l.root.map((o, i) => o + l.dir[i] * (eyeU + e)); parts.push(negate({ name: '穿线孔', ...point(v * PC / 1000, c) }));
+      let n = 0; for (let k = 0; k < 40; k++) { const R = 0.75 * Math.sqrt((k + 0.5) / 40), a = k * 2.4, t = (k % 5 - 2) / 5 * l.t; if (!inBody(p, c.map((o, i) => o + l.dir[i] * R * Math.cos(a) + l.normal[i] * t + (i === 1 ? R * Math.sin(a) : 0)))) n++; }
+      const x = v * n / 40; if (x > 0 && wet.V - x > 1e-9) wet = { V: wet.V - x, c: wet.c.map((o, i) => (o * wet.V - c[i] * x) / (wet.V - x)) }; // 孔埋在身体里的部分本来就不另外排水
+    } }
     V += wet.V;
   }
   // 钩和环：当作挂在身体下缘的质点，也排开自身体积的水
@@ -99,13 +103,14 @@ export function evaluate(input) {
   const cb = (() => { const b = meshIntegrals(outer), it = [{ V: b.V, c: b.c }]; if (wet) it.push(wet); for (const h of hooks) it.push({ V: h.m / 7.85 * 1000, c: h.r }); const v = it.reduce((s, q) => s + q.V, 0); return [0, 1, 2].map(i => it.reduce((s, q) => s + q.V * q.c[i], 0) / v); })();
   return { ok: !errors.length, errors, warnings: [...new Set(warnings)], p, outer, inner: cavity ? inner : null, lip: l, hooks, weights, slide, eye: eyeR, onLip, eyeU, lipWet: wet, parts, fixed, front: state(0), rear: state(1), state, V, cb, area: wettedArea(outer) };
 }
+const inBody = (p, P) => { const s = 0.5 - P[0] / p.L; if (!(s > 0 && s < 1)) return false; const q = section(p, s); return Math.abs(P[1] / q.half) ** p.n + Math.abs(P[2] / (P[2] > 0 ? q.top : q.bot)) ** p.n < 1; };
 /** 舌板在身体外面的体积和形心：沿板面和厚度取样判断是否在外形内。 */
 function lipOutside(p, l) {
   let n = 0, all = 0; const c = [0, 0, 0], N = 120, K = 40;
   for (let i = 0; i < N; i++) for (let j = 0; j < K; j++) for (let k = 0; k < 3; k++) {
     const u = (i + 0.5) / N * l.L, y = ((j + 0.5) / K - 0.5) * l.W, t = (k - 1) / 3 * l.t, a = u - l.L + l.r, b = Math.abs(y) - l.W / 2 + l.r; if (a > 0 && b > 0 && a * a + b * b > l.r * l.r) continue; all++;
-    const P = [0, 1, 2].map(e => l.root[e] + l.dir[e] * u + l.normal[e] * t + (e === 1 ? y : 0)), s = 0.5 - P[0] / p.L;
-    if (s > 0 && s < 1) { const q = section(p, s); if (Math.abs(P[1] / q.half) ** p.n + Math.abs(P[2] / (P[2] > 0 ? q.top : q.bot)) ** p.n < 1) continue; }
+    const P = [0, 1, 2].map(e => l.root[e] + l.dir[e] * u + l.normal[e] * t + (e === 1 ? y : 0));
+    if (inBody(p, P)) continue;
     n++; for (let e = 0; e < 3; e++) c[e] += P[e];
   }
   return { V: l.area * l.t * n / all, c: n ? c.map(v => v / n) : l.centre.slice() };

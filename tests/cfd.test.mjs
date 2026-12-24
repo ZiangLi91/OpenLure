@@ -15,3 +15,6 @@ test('左右对称的来流不产生侧向力，阻力向后', async () => {
   const o = toSI(s, await sim.run(100)); assert.ok(o.F[0] < 0); assert.ok(Math.abs(o.F[1]) < 0.02 * Math.abs(o.F[0]), `${o.F}`);
 });
 test('很长很平的舌板也在计算区域内', () => { const s = makeSetup(evaluate({ ...PRESETS.crank.p, lipL: 60, lipA: 0 }), { fluid: WATER.fresh, speed: 0.8, cells: 32 }), S = {}; new Body(s).paint(S, s.nx, s.ny, s.nz); assert.ok(S.bx1 < s.nx - 8, `${S.bx1} / ${s.nx}`); });
+test('内部流体补偿的体积等于实际写进网格的体积', () => {
+  for (const k of ['jig', 'crank']) { const s = makeSetup(evaluate(PRESETS[k].p), { fluid: WATER.fresh, speed: 0.8, cells: 56, free: true }); let m = 0; for (let i = 0; i < 40; i++) { const b = new Body(s), S = {}; b.c = b.c.map((v, j) => v + (i * [0.618, 0.755, 0.57][j]) % 1); b.paint(S, s.nx, s.ny, s.nz); const w = (S.bx1 - S.bx0) * (S.by1 - S.by0) * (S.bz1 - S.bz0); for (let j = 0; j < w; j++) m += S.eps[j] / 40; } assert.ok(Math.abs(s.map.painted.V / m - 1) < 0.015, `${k} ${s.map.painted.V} / ${m}`); }
+});

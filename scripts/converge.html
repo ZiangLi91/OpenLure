@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>网格收敛检查</title><pre id="o">在仓库根目录起一个本机网页服务，打开 scripts/converge.html?lure=crank&cells=48,72,96&time=6
+</pre><script type="module">
+// 用显卡比较不同网格下的自由摆动。lure：crank（0.5 m/s）或 paper（63 mm 米诺，1 m/s，尺寸见 docs/validation.md）。
+import { evaluate, PRESETS, WATER } from '../src/core/lure.js';
+import { makeSetup } from '../src/cfd/setup.js';
+import { createRun, toSI } from '../src/cfd/run.js';
+import { dominant } from '../src/physics/scenarios.js';
+const q = new URLSearchParams(location.search), lure = q.get('lure') || 'crank', time = +(q.get('time') || 6), o = document.getElementById('o'), say = t => { o.textContent += t + '\n'; console.log(t); };
+const paper = () => { const r = evaluate({ L: 63, H: 14, W: 10, hollow: false, material: 'foam', tail: 1.8, tailW: 0.3, tailH: 0.3, lipL: 12, lipW: 12, lipA: 50, lipT: 1.2, hook1M: 0, hook2M: 0 }); return evaluate({ ...r.p, ribM: 6.49 - r.front.m, ribX: 27, ribZ: -3 }); };
+const [r, fluid, speed] = lure === 'paper' ? [paper(), { rho: 999.7, nu: 1.307e-6 }, 1] : [evaluate(PRESETS[lure].p), WATER.fresh, +(q.get('speed') || 0.5)];
+for (const cells of (q.get('cells') || '48,72,96').split(',').map(Number)) try {
+  const s = makeSetup(r, { fluid, speed, cells, free: true }), { sim, kind } = await createRun(s), t0 = performance.now(), n = Math.round(0.01 / s.dt), k = [];
+  await sim.run(Math.round(1.5 * r.p.L / 1000 / speed / s.dt)); sim.release();
+  for (let t = 0; t < time; t += n * s.dt) { const a = toSI(s, await sim.run(n)); k.push([t, a.yaw * 57.2958, a.roll * 57.2958, a.pitch * 57.2958, a.T]); }
+  say(`${lure} ${cells} 格（${s.nx}×${s.ny}×${s.nz}，${kind}，${((performance.now() - t0) / 1000).toFixed(0)} s）`);
+  for (let a = 1; a < time - 0.5; a += 1) { const w = k.filter(v => v[0] >= a && v[0] < a + 1), h = i => { const x = w.map(v => v[i]); return ((Math.max(...x) - Math.min(...x)) / 2).toFixed(1); }; say(`  第 ${a} 到 ${a + 1} 秒  偏航 ±${h(1)}  横滚 ±${h(2)}  俯仰 ±${h(3)}`); }
+  const late = k.filter(v => v[0] > time / 2), t = late.map(v => v[0]), f = i => dominant(t, late.map(v => v[i])).f.toFixed(2); say(`  后半段主频  偏航 ${f(1)}  横滚 ${f(2)}  俯仰 ${f(3)} Hz  平均线拉力 ${(late.reduce((a, v) => a + v[4], 0) / late.length * 1000).toFixed(0)} mN`); sim.destroy();
+} catch (e) { say(`${cells} 格：${e.message}`); }
+say('完成');
+</script>

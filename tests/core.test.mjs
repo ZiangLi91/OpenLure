@@ -86,3 +86,12 @@ test('舌板绕自身纵轴转动时，中心不动也有阻尼', () => {
   const m = { ...hydroModel(evaluate(PRESETS.crank.p)), strips: [], hooks: [], aft: [] }, l = m.lip, w = 100, v = [0, 1, 2].map(i => -[w * (l.d[1] * l.c[2] - l.d[2] * l.c[1]), w * (l.d[2] * l.c[0] - l.d[0] * l.c[2]), w * (l.d[0] * l.c[1] - l.d[1] * l.c[0])][i]), out = new Float64Array(6);
   fluidForces(m, v, l.d.map(q => q * w), 998.2, 1e-6, out); near(out[3] * l.d[0] + out[5] * l.d[2], -0.5 * 998.2 * plateCd90(l.AR) * w * w * l.L * l.W ** 4 / 32, 1e-6);
 });
+test('配重滑动：大步长与细分步长一致（折返碰撞、低速摩擦、撞后不穿出）', () => {
+  const run = (h, N, { s0, v, g, mu = 0, side = 0 }) => { // 用外力让身体沿 x 或 y 加速，相当于给配重相对加速度
+    const r = evaluate({ ...PRESETS.minnow.p, sMu: mu }), sim = new Lure(r, { rho: 0, nu: 1e-5 }, zero6()), y = sim.state(); sim.locked = null; y[X.s] = sim.ball.x0 - s0; y[X.sd] = v;
+    sim.external = (_, R, f) => { f[0] = g * sim.m; f[1] = side * sim.m; }; for (let i = 0; i < N; i++) { sim.step(i * h, y, h); assert.ok(y[X.s] <= sim.ball.x0 + 1e-12 && y[X.s] >= sim.ball.x1 - 1e-12); } return y;
+  };
+  const a = run(1e-3, 1, { s0: 1e-5, v: 0.1, g: 200 }), b = run(1e-6, 1000, { s0: 1e-5, v: 0.1, g: 200 }); near(a[X.sd], b[X.sd], 0.02);
+  run(15e-3, 4, { s0: 1e-3, v: 1, g: 200 });
+  const c = run(1e-3, 3, { s0: 0.01, v: 1e-4, g: 0, mu: 0.2, side: 300 }); assert.ok(Math.abs(c[X.sd]) < 1e-3, `${c[X.sd]}`);
+});

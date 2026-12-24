@@ -2,6 +2,7 @@
 // 状态：位置 3、四元数 4（体→地）、体坐标速度 3、角速度 3、配重位置与速度 2、尾涡振子 2。
 import { hydroModel, fluidForces, G } from './forces.js';
 
+const SLIDE = 5e-5; // 配重滑动时的最大步长，s
 export const X = { pos: 0, q: 3, v: 7, w: 10, s: 13, sd: 14, k: 15, kd: 16, n: 17 };
 export function rotation(q, R) {
   const [w, x, y, z] = q;
@@ -111,14 +112,25 @@ export class Lure {
     } else dy[X.k] = dy[X.kd] = 0;
     return dy;
   }
-  /** 推进一步。配重在步内撞到止点时，先求出碰撞时刻，在那里算冲量，再走完剩余时间。 */
+  /** 推进一步。配重在轨道里滑动时改用短步长（低速摩擦很硬），每一小段都检查是否撞到止点。 */
   step(t, y, h) {
-    const B = this.ball; if (!B) return this.advance(t, y, h);
-    const y0 = this.y0 ??= new Float64Array(X.n); y0.set(y); const lock = this.locked; this.advance(t, y, h);
-    const s = y[X.s]; if (this.locked || (s < B.x0 && s > B.x1)) return y;
-    const stop = s >= B.x0 ? B.x0 : B.x1; let a = 0, b = h, u = h;
-    for (let i = 0; i < 40; i++) { u = (a + b) / 2; y.set(y0); this.locked = lock; this.advance(t, y, u); if (stop === B.x0 ? y[X.s] >= stop : y[X.s] <= stop) b = u; else a = u; if (Math.abs(y[X.s] - stop) < 1e-10) break; }
-    y[X.s] = stop; this.hit(y); return h - u > 1e-12 ? this.advance(t + u, y, h - u) : y;
+    if (!this.ball) return this.advance(t, y, h);
+    const end = t + h; while (end - t > 1e-12) t += this.part(t, y, this.locked ? end - t : Math.min(end - t, SLIDE));
+    return y;
+  }
+  /** 走一小段，返回实际走过的时间。撞到止点时停在碰撞时刻，算完冲量。 */
+  part(t, y, h) {
+    const B = this.ball, y0 = this.y0 ??= new Float64Array(X.n), lock = this.locked, back = u => { y.set(y0); this.locked = lock; this.advance(t, y, u); };
+    y0.set(y); this.advance(t, y, h);
+    if (this.locked) return h;
+    if (lock && h > SLIDE) { h = SLIDE; back(h); if (this.locked) return h; } // 刚脱离止点，用短步长重走
+    const s0 = y0[X.s], v0 = lock ? 0 : y0[X.sd], s1 = y[X.s], v1 = y[X.sd], a = (v1 - v0) / h; let stop = null, hi = h;
+    if (s1 >= B.x0) stop = B.x0; else if (s1 <= B.x1) stop = B.x1;
+    else if (v0 * v1 < 0) { const peak = s0 - v0 * v0 / 2 / a; if (peak >= B.x0) stop = B.x0; else if (peak <= B.x1) stop = B.x1; hi = -v0 / a; } // 段内碰到又折返
+    if (stop === null) return h;
+    let lo = 0, u = hi; const past = () => stop === B.x0 ? y[X.s] >= stop : y[X.s] <= stop;
+    for (let i = 0; i < 40 && hi - lo > 1e-13; i++) { u = (lo + hi) / 2; back(u); if (past()) hi = u; else lo = u; }
+    back(hi); y[X.s] = stop; this.hit(y); return Math.max(hi, 1e-12);
   }
   /** 经典四阶 Runge–Kutta。 */
   advance(t, y, h) {

@@ -17,7 +17,7 @@ export function makeSetup(r, { fluid, speed, cells = 56, pitch = 0, yaw = 0, tai
   s.toN = fluid.rho * dx ** 4 / dt ** 2; s.toNm = s.toN * dx;
   const m = mass || r.front, mu = fluid.rho * dx ** 3; // 1 格子质量对应的 kg
   s.origin = [nx - cells * (free ? 1.05 : 1.0) - extra, (ny - 1) / 2, (nz - 1) / 2 + (free ? cells * 0.2 : 0)]; // 体坐标原点的初始位置
-  const H = r.p.H, tips = [[r.p.L / 2, 0, 0], [-r.p.L / 2, 0, 0], [0, 0, H * (1 - r.p.belly)], [0, 0, -H * r.p.belly]]; if (r.lip) for (const y of [-1, 1]) tips.push(r.lip.root.map((v, i) => v + r.lip.dir[i] * r.lip.L + (i === 1 ? y * r.lip.W / 2 : 0)));
+  const H = r.p.H, tips = [[r.p.L / 2, 0, 0], [-r.p.L / 2, 0, 0], [0, 0, H * (1 - r.p.belly)], [0, 0, -H * r.p.belly], [r.p.L * (0.5 - r.p.um), r.p.W / 2, 0], [r.p.L * (0.5 - r.p.um), -r.p.W / 2, 0]]; if (r.lip) for (const y of [-1, 1]) tips.push(r.lip.root.map((v, i) => v + r.lip.dir[i] * r.lip.L + (i === 1 ? y * r.lip.W / 2 : 0)));
   s.tips = tips.map(t => t.map(v => v / 1000 / dx)); // 用来检查有没有碰到边界
   s.body = { m: m.m / 1000 / mu, c: m.c.map(v => v / 1000 / dx), I: m.I.map(a => a.map(v => v * 1e-9 / mu / dx ** 2)), V: r.V / 1e9 / dx ** 3, cb: r.cb.map(v => v / 1000 / dx), eye, g: 9.80665 * dt * dt / dx };
   s.hooks = hookDrag(r).map(h => ({ r: h.r.map(v => v / dx), k: 0.5 * h.A / dx ** 2 })); // 鱼钩比网格细，按集中阻力加到自由摆动里
@@ -49,11 +49,19 @@ export function solidMap(r, dx, sect = section) {
     }
   }
   const blur = (src, ax) => { const st = [1, fn[0], fn[0] * fn[1]][ax], out = new Float32Array(src.length), w = [0.125, 0.25, 0.25, 0.25, 0.125]; for (let k = 0; k < fn[2]; k++) for (let j = 0; j < fn[1]; j++) for (let i = 0; i < fn[0]; i++) { const c = [i, j, k][ax]; if (c < 2 || c >= fn[ax] - 2) continue; const id = i + fn[0] * (j + fn[1] * k); let s = 0; for (let e = -2; e <= 2; e++) s += w[e + 2] * src[id + e * st]; out[id] = s; } return out; };
-  const b = blur(blur(blur(inside, 0), 1), 2), eps = new Float32Array(n[0] * n[1] * n[2]); let V = 0, Vs = 0; const c = [0, 0, 0], m1 = [0, 0, 0], m2 = [0, 0, 0];
-  for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) { const v = b[2 * i + 2 + fn[0] * (2 * j + 2 + fn[1] * (2 * k + 2))]; eps[i + n[0] * (j + n[1] * k)] = v; V += v; const w = Math.max(0, 2 * v - 1); if (w) { Vs += w; [i, j, k].forEach((e, a) => { const x = o[a] / dx + e * 0.5; m1[a] += w * x; m2[a] += w * x * x; }); } c[0] += v * i; c[1] += v * j; c[2] += v * k; }
+  const b = blur(blur(blur(inside, 0), 1), 2), eps = new Float32Array(n[0] * n[1] * n[2]); let V = 0; const c = [0, 0, 0];
+  for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) { const v = b[2 * i + 2 + fn[0] * (2 * j + 2 + fn[1] * (2 * k + 2))]; eps[i + n[0] * (j + n[1] * k)] = v; V += v; c[0] += v * i; c[1] += v * j; c[2] += v * k; }
   // 单位换成格：步长 0.5
-  // painted：实际写进求解器的固体体积（与 paint 的换算一致），用来扣除内部流体的惯性
-  const painted = { V: Vs / 8, m1: m1.map(v => v / 8), m2: m2.map(v => v / 8) };
+  // painted：写进求解器的固体体积、形心矩和二阶矩，用来扣除内部流体的惯性。先插值再截断，与 paint 相同；每个半格再分 2³ 点，代表任意对齐位置的平均
+  let Vs = 0; const m1 = [0, 0, 0], m2 = [0, 0, 0], up = n[0] * n[1];
+  for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) {
+    const t = i + n[0] * j + up * k, e = [eps[t], eps[t + 1], eps[t + n[0]], eps[t + n[0] + 1], eps[t + up], eps[t + up + 1], eps[t + up + n[0]], eps[t + up + n[0] + 1]]; if (Math.max(...e) <= 0.5) continue;
+    for (let s = 0; s < 8; s++) {
+      const q = [s & 1, s >> 1 & 1, s >> 2].map(b => 0.25 + 0.5 * b); let v = 0; for (let g = 0; g < 8; g++) v += e[g] * (g & 1 ? q[0] : 1 - q[0]) * (g & 2 ? q[1] : 1 - q[1]) * (g & 4 ? q[2] : 1 - q[2]);
+      const w = 2 * v - 1; if (w > 0) { Vs += w; [i, j, k].forEach((g, a) => { const x = o[a] / dx + (g + q[a]) * 0.5; m1[a] += w * x; m2[a] += w * x * x; }); }
+    }
+  }
+  const painted = { V: Vs / 64, m1: m1.map(v => v / 64), m2: m2.map(v => v / 64) };
   return { eps, n, o: o.map(v => v / dx), h: 0.5, painted, volume: V / 8, centre: c.map((v, i) => o[i] / dx + v / V * 0.5), radius: Math.max(...lo.map((v, i) => Math.hypot(v, hi[i]))) / dx };
 }
 
@@ -72,7 +80,8 @@ export class Body {
     this.Lead = s.cells * 0.9; this.anchor = this.eye0.map((v, i) => v + (i === 0 ? this.Lead : 0)); this.k = b.m * 0.02 ** 2; this.kc = 2 * 0.15 * b.m * 0.02; this.T = 0;
     this.mv = 1.5 * s.map.volume; const I = b.I, tr = b.V / 5 * (s.cells / 2) ** 2; // 虚拟转动惯量：同体积椭球的量级
     this.Iv = [0.045 * tr, 1.5 * tr, 1.5 * tr];
-    const f = s.map.painted, d = [0, 1, 2].map(i => f.m2[i] - 2 * b.c[i] * f.m1[i] + b.c[i] ** 2 * f.V); this.Vi = f.V; this.If = [d[1] + d[2], d[0] + d[2], d[0] + d[1]];
+    const f = s.map.painted, d = [0, 1, 2].map(i => f.m2[i] - 2 * b.c[i] * f.m1[i] + b.c[i] ** 2 * f.V); this.Vi = f.V; this.d = f.m1.map((v, i) => v / f.V - b.c[i]); // d：内部流体形心相对重心
+    this.If = [d[1] + d[2], d[0] + d[2], d[0] + d[1]];
     this.M = I.map((r, i) => r.map((v, j) => v + (i === j ? this.Iv[i] : 0)));
   }
   /** F：流体力 3 + 关于重心的力矩 3（地面坐标）。 */
@@ -84,9 +93,11 @@ export class Body {
     F = [...F];
     for (const h of s.hooks) { const o = mv(R, h.r.map((v, i) => v - b.c[i])), c = cross(wW, o), vr = this.v.map((v, i) => v + c[i] + (i ? 0 : s.U)), k = -h.k * Math.hypot(...vr), D = vr.map(v => v * k), m = cross(o, D); for (let i = 0; i < 3; i++) { F[i] += D[i]; F[3 + i] += m[i]; } }
     const f = [0, 1, 2].map(i => F[i] + T[i]); f[2] += B - b.m * b.g;
-    const a = f.map((v, i) => (v + (this.Vi + this.mv) * this.a[i]) / (b.m + this.mv));
+    // 内部流体随物体运动，测得的力里含有它的惯性：平动、绕形心偏移的耦合、转动
+    const dl = this.d, ex = cross(this.al, dl), cc = cross(this.w, cross(this.w, dl)), off = mv(R, ex.map((v, i) => v + cc[i])), am = mtv(R, this.a), tc = cross(dl, am), gi = cross(this.w, this.w.map((v, i) => v * this.If[i]));
+    const a = f.map((v, i) => (v + this.Vi * off[i] + (this.Vi + this.mv) * this.a[i]) / (b.m + this.mv));
     const tq = mtv(R, [0, 1, 2].map(i => F[3 + i] + Tq[i] + Bq[i])), Iw = b.I.map(r => r[0] * this.w[0] + r[1] * this.w[1] + r[2] * this.w[2]), gy = cross(this.w, Iw);
-    const al = solve3(this.M, tq.map((v, i) => v - gy[i] + (this.If[i] + this.Iv[i]) * this.al[i]));
+    const al = solve3(this.M, tq.map((v, i) => v - gy[i] + gi[i] + this.Vi * tc[i] + (this.If[i] + this.Iv[i]) * this.al[i]));
     this.a = a; this.al = al; this.v = this.v.map((v, i) => v + a[i]); this.w = this.w.map((v, i) => v + al[i]); this.c = this.c.map((v, i) => v + this.v[i]);
     const [w, x, y, z] = this.q, [p, q, r] = this.w.map(v => v / 2), n = [w - x * p - y * q - z * r, x + w * p + y * r - z * q, y + w * q - x * r + z * p, z + w * r + x * q - y * p], l = Math.hypot(...n); this.q = n.map(v => v / l);
   }
