@@ -62,6 +62,10 @@ export function solidMap(r, dx, sect = section) {
     }
   }
   const painted = { V: Vs / 64, m1: m1.map(v => v / 64), m2: m2.map(v => v / 64) };
+  // 四周 1.5 格都是固体的点记为 2，求解器据此给饵身深处加阻尼
+  let core = Uint8Array.from(eps, v => v > 0.9999 ? 1 : 0);
+  for (const [st, len] of [[1, n[0]], [n[0], n[1]], [up, n[2]]]) { const s = core.slice(); for (let t = 0; t < s.length; t++) { if (!core[t]) continue; const at = Math.floor(t / st) % len; for (let e = -3; e <= 3; e++) if (at + e < 0 || at + e >= len || !core[t + e * st]) { s[t] = 0; break; } } core = s; }
+  for (let t = 0; t < eps.length; t++) if (core[t]) eps[t] = 2;
   return { eps, n, o: o.map(v => v / dx), h: 0.5, painted, volume: V / 8, centre: c.map((v, i) => o[i] / dx + v / V * 0.5), radius: Math.max(...lo.map((v, i) => Math.hypot(v, hi[i]))) / dx };
 }
 
@@ -114,7 +118,7 @@ export class Body {
       const X = x - o[0], Y = y - o[1], Z = z - o[2], a = (R[0] * X + R[3] * Y + R[6] * Z - m.o[0]) * 2, bb = (R[1] * X + R[4] * Y + R[7] * Z - m.o[1]) * 2, c = (R[2] * X + R[5] * Y + R[8] * Z - m.o[2]) * 2;
       const i = Math.floor(a), j = Math.floor(bb), k = Math.floor(c); let v = 0;
       if (i >= 0 && j >= 0 && k >= 0 && i < n0 - 1 && j < n1 - 1 && k < m.n[2] - 1) { const fa = a - i, fb = bb - j, fc = c - k, t = i + n0 * (j + n1 * k), up = n0 * n1; v = (1 - fc) * ((1 - fb) * (e[t] * (1 - fa) + e[t + 1] * fa) + fb * (e[t + n0] * (1 - fa) + e[t + n0 + 1] * fa)) + fc * ((1 - fb) * (e[t + up] * (1 - fa) + e[t + up + 1] * fa) + fb * (e[t + up + n0] * (1 - fa) + e[t + up + n0 + 1] * fa)); }
-      E[q++] = Math.max(0, 2 * v - 1); // 过半才算固体，再线性过渡，运动时受力连续
+      E[q++] = Math.max(0, Math.min(1, 2 * v - 1)) + Math.max(0, v - 1); // 过半才算固体，再线性过渡，运动时受力连续
     }
     Object.assign(S, { eps: E, bx0: lo[0], bx1: hi[0], by0: lo[1], by1: hi[1], bz0: lo[2], bz1: hi[2], c: this.c, vel: [...this.v, ...mv(R, this.w)] });
   }

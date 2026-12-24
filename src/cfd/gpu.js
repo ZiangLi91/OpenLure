@@ -30,11 +30,11 @@ fn e(i: i32, j: i32, k: i32) -> f32 { return E[i + p.mn.x*(j + p.mn.y*k)]; }
   ${C.map((_, i) => `D[${i}*N+n]=${feq(i, 'rho', ['ux', 'uy', 'uz'], 'uu')};`).join('')} return; }
  ${C.map((c, i) => `let f${i}=A[${i}*N+n-(${c[0]}+${c[1]}*nx+${c[2]}*nx*ny)];`).join('')}
  let tau0=p.a.x+select(0.0,0.02*f32(${SPONGE}-x),x<${SPONGE});
- var eps=0.0; var sx=0.0; var sy=0.0; var sz=0.0; let R=rotm(b.q); let r=vec3<f32>(f32(x),f32(y),f32(z))-b.pos.xyz;
+ var eps=0.0; var deep=0.0; var sx=0.0; var sy=0.0; var sz=0.0; let R=rotm(b.q); let r=vec3<f32>(f32(x),f32(y),f32(z))-b.pos.xyz;
  let m=(transpose(R)*r+p.c.xyz-p.mo.xyz)/p.mo.w; // 固体占比图中的位置
  if (all(m>=vec3<f32>(0.0)) && all(m<vec3<f32>(p.mn.xyz)-1.0)) { let i=vec3<i32>(floor(m)); let q=m-floor(m);
   eps=mix(mix(mix(e(i.x,i.y,i.z),e(i.x+1,i.y,i.z),q.x),mix(e(i.x,i.y+1,i.z),e(i.x+1,i.y+1,i.z),q.x),q.y),mix(mix(e(i.x,i.y,i.z+1),e(i.x+1,i.y,i.z+1),q.x),mix(e(i.x,i.y+1,i.z+1),e(i.x+1,i.y+1,i.z+1),q.x),q.y),q.z);
-  eps=max(0.0,2.0*eps-1.0);
+  deep=clamp(eps-1.0,0.0,1.0); eps=clamp(2.0*eps-1.0,0.0,1.0);
   if (eps>0.0) { let s=b.v.xyz+cross(R*b.w.xyz,r); sx=s.x; sy=s.y; sz=s.z; } }
  ${collision({ decl: 'let', vars: 'var', sqrt: 'sqrt', solid: 'if(eps>0.0){' })}
  if (eps>0.0) { let t=cross(r,vec3<f32>(Fx,Fy,Fz)); atomicAdd(&S[0],i32(round(Fx*${SCALE}.0)));atomicAdd(&S[1],i32(round(Fy*${SCALE}.0)));atomicAdd(&S[2],i32(round(Fz*${SCALE}.0)));

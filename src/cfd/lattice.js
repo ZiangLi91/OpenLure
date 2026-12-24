@@ -29,9 +29,10 @@ export function collision({ decl, vars = decl, sqrt, solid = 'if(eps>0.0){' }) {
   }
   if (!solid) return o.join('\n');
   o.push(`${vars} Fx=0.0; ${vars} Fy=0.0; ${vars} Fz=0.0;`);
+  // 非平衡反弹本身没有耗散，饵身深处（deep = 1）的密度振荡会一直留着并慢慢增大，所以那里把非平衡部分减半。动量交换仍如实计入受力
   o.push(solid, `${decl} ss=sx*sx+sy*sy+sz*sz;`);
-  for (let i = 1; i < 19; i++) o.push(`${decl} o${i}=f${OPP[i]}-f${i}+${feq(i, 'rho', S, 'ss')}-e${OPP[i]};`);
-  for (let i = 0; i < 19; i++) o.push(i ? `g${i}=(1.0-eps)*g${i}+eps*(f${i}+o${i});` : `g0=(1.0-eps)*g0+eps*(f0+${feq(0, 'rho', S, 'ss')}-e0);`);
+  for (let i = 1; i < 19; i++) o.push(`${decl} o${i}=(1.0-0.5*deep)*(f${OPP[i]}-e${OPP[i]})+${feq(i, 'rho', S, 'ss')}-f${i};`);
+  for (let i = 0; i < 19; i++) o.push(i ? `g${i}=(1.0-eps)*g${i}+eps*(f${i}+o${i});` : `g0=(1.0-eps)*g0+eps*((1.0-0.5*deep)*(f0-e0)+${feq(0, 'rho', S, 'ss')});`);
   ['Fx', 'Fy', 'Fz'].forEach((n, k) => o.push(`${n}=-eps*(${C.map((c, i) => c[k] ? (c[k] > 0 ? '+' : '-') + 'o' + i : '').join('')});`));
   o.push('}');
   return o.join('\n');

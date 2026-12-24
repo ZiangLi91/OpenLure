@@ -16,5 +16,12 @@ test('左右对称的来流不产生侧向力，阻力向后', async () => {
 });
 test('很长很平的舌板也在计算区域内', () => { const s = makeSetup(evaluate({ ...PRESETS.crank.p, lipL: 60, lipA: 0 }), { fluid: WATER.fresh, speed: 0.8, cells: 32 }), S = {}; new Body(s).paint(S, s.nx, s.ny, s.nz); assert.ok(S.bx1 < s.nx - 8, `${S.bx1} / ${s.nx}`); });
 test('内部流体补偿的体积等于实际写进网格的体积', () => {
-  for (const k of ['jig', 'crank']) { const s = makeSetup(evaluate(PRESETS[k].p), { fluid: WATER.fresh, speed: 0.8, cells: 56, free: true }); let m = 0; for (let i = 0; i < 40; i++) { const b = new Body(s), S = {}; b.c = b.c.map((v, j) => v + (i * [0.618, 0.755, 0.57][j]) % 1); b.paint(S, s.nx, s.ny, s.nz); const w = (S.bx1 - S.bx0) * (S.by1 - S.by0) * (S.bz1 - S.bz0); for (let j = 0; j < w; j++) m += S.eps[j] / 40; } assert.ok(Math.abs(s.map.painted.V / m - 1) < 0.015, `${k} ${s.map.painted.V} / ${m}`); }
+  for (const k of ['jig', 'crank']) { const s = makeSetup(evaluate(PRESETS[k].p), { fluid: WATER.fresh, speed: 0.8, cells: 56, free: true }); let m = 0; for (let i = 0; i < 40; i++) { const b = new Body(s), S = {}; b.c = b.c.map((v, j) => v + (i * [0.618, 0.755, 0.57][j]) % 1); b.paint(S, s.nx, s.ny, s.nz); const w = (S.bx1 - S.bx0) * (S.by1 - S.by0) * (S.bz1 - S.bz0); for (let j = 0; j < w; j++) m += Math.min(1, S.eps[j]) / 40; } assert.ok(Math.abs(s.map.painted.V / m - 1) < 0.015, `${k} ${s.map.painted.V} / ${m}`); }
+});
+test('饵身内部相邻格子的密度振荡会衰减', async () => {
+  const s = makeSetup(evaluate(PRESETS.crank.p), { fluid: WATER.fresh, speed: 0.5, cells: 48 }), { sim } = await createRun(s, { gpu: false }), l = sim.l, S = l.S, cells = []; assert.ok(S.eps.some(v => v === 2)); await sim.run(20);
+  const w = S.bx1 - S.bx0, h = S.by1 - S.by0; for (let z = S.bz0; z < S.bz1; z++) for (let y = S.by0; y < S.by1; y++) for (let x = S.bx0; x < S.bx1; x++) if (S.eps[x - S.bx0 + w * (y - S.by0 + h * (z - S.bz0))] === 2) cells.push([x + s.nx * (y + s.ny * z), (x + y + z) % 2 ? 1 : -1]);
+  const swing = () => { let m = 0; for (const [n, g] of cells) { let r = 0; for (let i = 0; i < 19; i++) r += l.A[i * l.N + n]; m += g * r / cells.length; } return Math.abs(m); };
+  for (const [n, g] of cells) for (let i = 0; i < 19; i++) l.A[i * l.N + n] *= 1 + 0.05 * g;
+  const a = swing(); let most = 0; await sim.run(60); for (let i = 0; i < 4; i++) { await sim.run(1); most = Math.max(most, swing()); } assert.ok(a > 0.04 && most < 0.05 * a, `${a} → ${most}`);
 });

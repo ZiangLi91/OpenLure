@@ -16,7 +16,7 @@ __attribute__((export_name("step"))) void step(const float* restrict A,float* re
   for(int x=1;x<nx-1;x++){ const int n=x+row; ${pull} TAU
 ${f32(collision({ ...opt, solid: null }))}
 ${put} }
-  if(y>=b[2]&&y<b[3]&&z>=b[4]&&z<b[5]) for(int x=b[0];x<b[1];x++){ const float eps=E[(x-b[0])+(b[1]-b[0])*((y-b[2])+(b[3]-b[2])*(z-b[4]))]; if(!(eps>0.0f))continue; const int n=x+row; ${pull} TAU
+  if(y>=b[2]&&y<b[3]&&z>=b[4]&&z<b[5]) for(int x=b[0];x<b[1];x++){ const float e01=E[(x-b[0])+(b[1]-b[0])*((y-b[2])+(b[3]-b[2])*(z-b[4]))]; if(!(e01>0.0f))continue; const float eps=e01<1.0f?e01:1.0f,deep=e01-eps; const int n=x+row; ${pull} TAU
    const float rx=x-P[0],ry=y-P[1],rz=z-P[2],sx=P[3]+P[7]*rz-P[8]*ry,sy=P[4]+P[8]*rx-P[6]*rz,sz=P[5]+P[6]*ry-P[7]*rx;
 ${f32(collision({ ...opt, solid: '{' }))}
    F[0]+=Fx;F[1]+=Fy;F[2]+=Fz;F[3]+=ry*Fz-rz*Fy;F[4]+=rz*Fx-rx*Fz;F[5]+=rx*Fy-ry*Fx; ${put} }
