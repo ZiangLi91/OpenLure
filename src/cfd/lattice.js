@@ -13,13 +13,16 @@ export const feq = (i, r, u, uu) => `${num(WT[i])}*${r}*(1.0+3.0*(${lin(C[i], u)
 export function collision({ decl, vars = decl, sqrt, solid = 'if(eps>0.0){' }) {
   const o = [], U = ['ux', 'uy', 'uz'], S = ['sx', 'sy', 'sz'];
   o.push(`${decl} rho=${C.map((_, i) => 'f' + i).join('+')}; ${decl} ir=1.0/rho;`);
-  for (let k = 0; k < 3; k++) o.push(`${decl} ${U[k]}=(${C.map((c, i) => c[k] ? (c[k] > 0 ? '+' : '-') + 'f' + i : '').join('')})*ir;`);
-  o.push(`${decl} uu=ux*ux+uy*uy+uz*uz;`);
+  for (let k = 0; k < 3; k++) o.push(`${vars} ${U[k]}=(${C.map((c, i) => c[k] ? (c[k] > 0 ? '+' : '-') + 'f' + i : '').join('')})*ir;`);
+  // 稳定性限制：流速超过约 0.3（来流的 5 倍）或非平衡应力超过约 0.1 时平滑压低，正常流动中的系数与 1 相差不到千分之几
+  o.push(`${vars} uu=(ux*ux+uy*uy+uz*uz)/0.09; ${decl} lu=1.0/${sqrt}(${sqrt}(1.0+uu*uu*uu*uu));`);
+  for (const u of U) o.push(`${u}=${u}*lu;`);
+  o.push('uu=ux*ux+uy*uy+uz*uz;');
   for (let i = 0; i < 19; i++) o.push(`${decl} e${i}=${feq(i, 'rho', U, 'uu')};`);
   const pairs = [[0, 0], [1, 1], [2, 2], [0, 1], [0, 2], [1, 2]], nm = ['pxx', 'pyy', 'pzz', 'pxy', 'pxz', 'pyz'];
   pairs.forEach(([a, b], k) => o.push(`${decl} ${nm[k]}=${C.map((c, i) => c[a] * c[b] ? (c[a] * c[b] > 0 ? '+' : '-') + `(f${i}-e${i})` : '').join('')};`));
   o.push(`${decl} pn=${sqrt}(2.0*(pxx*pxx+pyy*pyy+pzz*pzz+2.0*(pxy*pxy+pxz*pxz+pyz*pyz)));`);
-  o.push(`${decl} tau=0.5*(tau0+${sqrt}(tau0*tau0+${num(18 * CS2)}*pn*ir)); ${decl} kp=1.0-1.0/tau; ${decl} tr=(pxx+pyy+pzz)/3.0;`);
+  o.push(`${decl} tau=0.5*(tau0+${sqrt}(tau0*tau0+${num(18 * CS2)}*pn*ir)); ${decl} ps=pn*ir*pn*ir*100.0; ${decl} kp=(1.0-1.0/tau)/${sqrt}(${sqrt}(1.0+ps*ps)); ${decl} tr=(pxx+pyy+pzz)/3.0;`);
   for (let i = 0; i < 19; i++) {
     const c = C[i], t = pairs.map(([a, b], k) => { const v = c[a] * c[b] * (a === b ? 1 : 2); return v ? `${v > 0 ? '+' : '-'}${Math.abs(v) === 1 ? '' : '2.0*'}${nm[k]}` : ''; }).join('');
     o.push(`${vars} g${i}=e${i}+kp*${num(WT[i] * 4.5)}*(${t || '0.0'}-tr);`);

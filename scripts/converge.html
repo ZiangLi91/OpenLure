@@ -11,10 +11,10 @@ const [r, fluid, speed] = lure === 'paper' ? [paper(), { rho: 999.7, nu: 1.307e-
 for (const cells of (q.get('cells') || '48,72,96').split(',').map(Number)) try {
   const s = makeSetup(r, { fluid, speed, cells, free: true }), { sim, kind } = await createRun(s), t0 = performance.now(), n = Math.round(0.01 / s.dt), k = [];
   await sim.run(Math.round(1.5 * r.p.L / 1000 / speed / s.dt)); sim.release();
-  for (let t = 0; t < time; t += n * s.dt) { const a = toSI(s, await sim.run(n)); k.push([t, a.yaw * 57.2958, a.roll * 57.2958, a.pitch * 57.2958, a.T]); }
+  let end = time; for (let t = 0; t < time; t += n * s.dt) { let a; try { a = toSI(s, await sim.run(n)); } catch (e) { end = t; say(`${cells} 格在 ${t.toFixed(2)} 秒停止：${e.message}`); break; } k.push([t, a.yaw * 57.2958, a.roll * 57.2958, a.pitch * 57.2958, a.T]); }
   say(`${lure} ${cells} 格（${s.nx}×${s.ny}×${s.nz}，${kind}，${((performance.now() - t0) / 1000).toFixed(0)} s）`);
-  for (let a = 1; a < time - 0.5; a += 1) { const w = k.filter(v => v[0] >= a && v[0] < a + 1), h = i => { const x = w.map(v => v[i]); return ((Math.max(...x) - Math.min(...x)) / 2).toFixed(1); }; say(`  第 ${a} 到 ${a + 1} 秒  偏航 ±${h(1)}  横滚 ±${h(2)}  俯仰 ±${h(3)}`); }
-  const late = k.filter(v => v[0] > time / 2), t = late.map(v => v[0]), f = i => dominant(t, late.map(v => v[i])).f.toFixed(2); say(`  后半段主频  偏航 ${f(1)}  横滚 ${f(2)}  俯仰 ${f(3)} Hz  平均线拉力 ${(late.reduce((a, v) => a + v[4], 0) / late.length * 1000).toFixed(0)} mN`); sim.destroy();
+  for (let a = 1; a < end - 0.5; a += 1) { const w = k.filter(v => v[0] >= a && v[0] < a + 1), h = i => { const x = w.map(v => v[i]); return ((Math.max(...x) - Math.min(...x)) / 2).toFixed(1); }; say(`  第 ${a} 到 ${a + 1} 秒  偏航 ±${h(1)}  横滚 ±${h(2)}  俯仰 ±${h(3)}`); }
+  const late = k.filter(v => v[0] > end / 2), t = late.map(v => v[0]), f = i => dominant(t, late.map(v => v[i])).f.toFixed(2); say(`  后半段主频  偏航 ${f(1)}  横滚 ${f(2)}  俯仰 ${f(3)} Hz  平均线拉力 ${(late.reduce((a, v) => a + v[4], 0) / late.length * 1000).toFixed(0)} mN`); sim.destroy();
 } catch (e) { say(`${cells} 格：${e.message}`); }
 say('完成');
 </script>
