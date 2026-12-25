@@ -29,3 +29,10 @@ test('3MF：单位毫米，网格封闭，零件都落在平台上', async () =>
   for (const { mesh } of items) { const e = new Map(); for (let t = 0; t < mesh.T.length; t += 3) for (let j = 0; j < 3; j++) { const k = `${mesh.T[t + j]},${mesh.T[t + (j + 1) % 3]}`; e.set(k, (e.get(k) || 0) + 1); } for (const [k, n] of e) { assert.equal(n, 1); assert.ok(e.has(k.split(',').reverse().join(','))); } assert.ok(mesh.T.every(i => i < mesh.P.length / 3)); }
   const t = await (await threeMF(items, 'a & b')).text(); assert.match(t, /unit="millimeter"/); assert.match(t, /name="件&lt;left&gt;"/); assert.match(t, /a &amp; b/); assert.equal((t.match(/<item /g) || []).length, 3); assert.ok(!/NaN/.test(t));
 });
+test('注塑模：水道太粗会报警；排气深槽不切进塑件', () => {
+  const b = buildInjectionMold(evaluate(PRESETS.minnow.p), { pairs: 4, cool: 14, ejector: 8 }); assert.ok(b.notes.some(s => s.includes('水道')), b.notes.join());
+  const r = evaluate({ ...PRESETS.crank.p, L: 40, H: 34, um: 0.6, nose: 1.4, lipL: 0, hookN: 0, w1M: 0, w2M: 0 }); assert.ok(r.ok, r.errors.join()); const c = buildInjectionMold(r); // 切掉的钢料里，深于排气槽的部分不能碰到塑件
+  const steel = c.A0.subtract(c.solids.cavity), deep = steel.trimByPlane([0, 0, 1], 0.06), grown = c.allParts.translate([0, 0, 0.05]).add(c.allParts); assert.ok(deep.intersect(grown).volume() < 0.01, `重叠 ${deep.intersect(grown).volume()}`);
+  const touch = m.Manifold.union(deep.trimByPlane([0, 0, -1], -0.45).decompose().filter(q => q.volume() > 0.01)); // 去掉布尔运算的零体积碎片
+  assert.ok(touch.minGap(c.allParts, 5) > 0.8, `间距 ${touch.minGap(c.allParts, 5)}`);
+});

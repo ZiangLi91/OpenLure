@@ -44,9 +44,23 @@ test('成本：注塑手算核对。成品率逐道往回推，模具按寿命�
 test('成本：打印、整包采购、管理费、售价和保本数量', () => {
   const r = evaluate(crank), v = fill(r, 'diy', 'fdm', { qty: 10, wage: 60, 'fdm.mat': { price: 100, size: 1 }, 'fdm.flow': 10, 'fdm.machine': 3.6, 'fdm.partMin': 6, fixed: 50, over: 10, sale: 20 }), c = compute(r, 'diy', 'fdm', geo, v);
   // 10 cm³ × 1.05 = 10.5 g，1.05 元；1000 秒，1 元；人工 6 元；共 8.05 元/只，加一次性 50 元和 10% 杂费
-  near(c.total, (80.5 + 50) * 1.1); near(c.unit, 14.355); near(c.cash, 100 + 10 + 50); near(c.breakEven, 55 / (20 - 8.855)); near(c.margin, (20 - 14.355) / 20);
+  near(c.total, (80.5 + 50) * 1.1); near(c.unit, 14.355); near(c.cash, 100 + 10 + 50); assert.equal(c.breakEven, 5); // 55 / (20 − 8.855) = 4.9 near(c.margin, (20 - 14.355) / 20);
   assert.match(toCSV(r, c, 't'), /单只成本（元）,14\.355/);
 });
 test('成本：每种材料和做法都能算完，没有 NaN', () => {
   for (const material of ['abs', 'pla', 'resin', 'balsa', 'foam', 'lead']) for (const hollow of [true, false]) for (const mode of ['diy', 'factory']) { const r = evaluate({ ...crank, material, hollow }); if (!r.ok) continue; for (const proc of processesFor(r, mode)) { const c = compute(r, mode, proc, geo, fill(r, mode, proc, {})); assert.deepEqual(c.missing, [], `${material} ${mode} ${proc}`); assert.ok(Number.isFinite(c.unit)); } }
+});
+test('成本：小批量按整只、整模、整盘算', () => {
+  const r = evaluate(PRESETS.minnow.p), hook = 'h_st46:#6', v = fill(r, 'factory', 'inject', { qty: 1, y2: 90, y3: 90, y4: 90, 'inject.y1': 90, [hook]: { price: 30, size: 3 }, 'inject.machine': 36, 'inject.cycle': 20 }), c = compute(r, 'factory', 'inject', geo, v);
+  assert.deepEqual(Object.values(c.input), [5, 4, 3, 2]); assert.equal(c.lines.find(l => l.name.includes('ST-46')).packs, 2); near(c.lines.find(l => l.name === '注塑机台时').cost, 3 * 20 / 3600 * 36); // 5 只要 3 模
+  const p = fill(r, 'diy', 'resin', { qty: 1, 'resin.plate': 10, 'resin.layer': 0.05, 'resin.layerT': 9, 'resin.machine': 1 }); near(compute(r, 'diy', 'resin', geo, p).lines.find(l => l.name === '打印机折旧').cost, 1);
+});
+test('成本：模具到寿命要追加，保本数量会算进去；比例超过 100% 不接受', () => {
+  const r = evaluate({ ...crank, material: 'resin', hollow: false }), base = { qty: 1, 'pour.moldPrice': 100, 'pour.moldLife': 10 };
+  assert.equal(compute(r, 'diy', 'pour', geo, fill(r, 'diy', 'pour', { ...base, sale: 5 })).breakEven, null); assert.equal(compute(r, 'diy', 'pour', geo, fill(r, 'diy', 'pour', { ...base, sale: 11 })).breakEven, 10); // 一副 100 元 ÷ 11 = 9.1
+  assert.equal(compute(r, 'diy', 'pour', geo, fill(r, 'diy', 'pour', { ...base, fixed: 50, sale: 11 })).breakEven, 50); // 11q ≥ 50 + 100⌈q/10⌉，17 到 20 只时 11×20 = 220 < 250，要到 50 只
+  const q = evaluate(crank); for (const x of [{ 'inject.regrind': 700 }, { te: 150 }]) assert.equal(compute(q, 'factory', 'inject', geo, fill(q, 'factory', 'inject', x)).missing.length, 1);
+});
+test('浮心：涂层按自己的形心计入', () => {
+  const o = { ...PRESETS.minnow.p, hookN: 0, lineR: 'none', lipL: 0, coatP: 0, coatC: 0 }, a = evaluate({ ...o, coatT: 0 }), b = evaluate({ ...o, coatT: 500 }); near(b.cb[0], (a.cb[0] * a.V + b.coat.r[0] * b.coat.V) / (a.V + b.coat.V), 1e-6);
 });

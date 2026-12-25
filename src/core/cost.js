@@ -36,24 +36,25 @@ export function hardware(r) {
   for (const h of r.hooks) { put(h.key === 'manual' ? `manual${h.hm}` : h.key, h.kind === 'single' ? `单钩 ${h.label}` : h.key === 'manual' ? `鱼钩（${h.label}）` : `三本钩 ${h.label}`); if (h.ring) put(h.ring.key, `开口环 ${h.ring.label}`); }
   if (r.lineRing) put(r.lineRing.key, `开口环 ${r.lineRing.label}`); return [...m.values()];
 }
+const CAPPED = /^(regrind|te|coat[PCT]S)$/, up = v => Math.ceil(v - 1e-9); // 不能超过 100% 的比例；向上取整
 /** v：用户填写的值；pack 类的值是 { price, size }。返回 missing（还没填的项目）和核算结果。 */
 export function compute(r, mode, proc, geo, v, qty = null) {
   const groups = fields(r, mode, proc, geo), missing = [], val = {};
-  for (const g of groups) for (const q of g.items) { const x = v[q.store || q.key]; if (q.pack) { if (Number.isFinite(x?.price) && x.price >= 0 && x.size > 0) val[q.key] = x; else missing.push(q.label); } else if (Number.isFinite(x) ? /^y\d$/.test(q.key) ? x > 0 && x <= 100 : x >= 0 : false) val[q.key] = x; else if (q.def !== null) val[q.key] = q.def; else missing.push(q.label); }
+  for (const g of groups) for (const q of g.items) { const x = v[q.store || q.key]; if (q.pack) { if (Number.isFinite(x?.price) && x.price >= 0 && x.size > 0) val[q.key] = x; else missing.push(q.label); } else if (Number.isFinite(x) ? /^y\d$/.test(q.key) ? x > 0 && x <= 100 : x >= 0 && !(CAPPED.test(q.key) && x > 100) : false) val[q.key] = x; else if (Number.isFinite(x)) missing.push(`${q.label}（填写的数超出范围）`); else if (q.def !== null) val[q.key] = q.def; else missing.push(q.label); }
   for (const k of ['moldLife', 'flow', 'plate', 'te', 'layer', 'coatPS', 'coatCS', 'coatTS']) if (val[k] === 0) missing.push(`${groups.flatMap(g => g.items).find(q => q.key === k).label}（不能为 0）`);
   if (qty !== null) val.qty = qty; const Q = Math.max(1, Math.round(val.qty || 1)), y = k => (val[k] ?? 100) / 100, y4 = y('y4'), y3 = y('y3'), y2 = y('y2'), y1 = y('y1');
-  // 每道工序要投入的数量：从合格品往回推
-  const n4 = Q / y4, n3 = n4 / y3, n2 = n3 / y2, n1 = n2 / y1, lines = [], p = r.p, print = proc === 'fdm' || proc === 'resin';
+  // 每道工序要投入的数量：从合格品往回推，每道都取整只
+  const n4 = up(Q / y4), n3 = up(n4 / y3), n2 = up(n3 / y2), n1 = up(n2 / y1), lines = [], p = r.p, print = proc === 'fdm' || proc === 'resin';
   const line = (stage, name, n, per, unit, price, o = {}) => lines.push({ stage, name, n, per, unit, price, cost: n * per * price, ...o }), buy = (stage, name, n, per, unit, key) => { const q = val[key]; if (q) line(stage, name, n, per, unit, q.price / q.size, { packs: Math.ceil(n * per / q.size - 1e-9), pack: q }); }, work = (stage, name, n, key) => { if (val[key] !== undefined && val.wage !== undefined) line(stage, name, n, val[key] / 60, '时', val.wage, { labour: true }); };
   const A = '外壳', B = '配重和装配', C = '涂装', D = '钩、环和包装', time = {};
   if (print) {
     const g = geo.printV * MATERIALS[p.material].rho / 1000, w = 1 + (val.waste ?? 0) / 100; buy(A, `${plain(p.material)} 耗材`, n1, g * w / 1000, 'kg', 'mat');
-    const h = proc === 'fdm' ? geo.printV * w / val.flow / 3600 : geo.printH / val.layer * val.layerT / 3600 / val.plate; time.machine = h * 3600;
+    const h = proc === 'fdm' ? geo.printV * w / val.flow / 3600 : up(geo.printH / val.layer) * val.layerT / 3600 * up(n1 / val.plate) / n1; /* 光固化没放满的一盘也要曝光完 */ time.machine = h * 3600;
     if (val.machine !== undefined) line(A, '打印机折旧', n1, h, '时', val.machine); if (val.power !== undefined) line(A, '打印用电', n1, h * val.watt / 1000, '度', val.power); work(A, '取件、去支撑、打磨', n1, 'partMin');
   }
   if (proc === 'inject') {
-    const use = geo.mass + geo.scrap * (1 - (val.regrind ?? 0) / 100); buy(A, 'ABS 粒料（含水口料）', n1, use / geo.pairs / 1000, 'kg', 'mat'); const h = val.cycle / 3600 / geo.pairs; time.machine = h * 3600;
-    if (val.machine !== undefined) line(A, '注塑机台时', n1, h, '时', val.machine); const shots = n1 / geo.pairs; if (val.moldPrice !== undefined) line(A, '模具', Math.max(1, Math.ceil(shots / val.moldLife - 1e-9)), 1, '套', val.moldPrice, { fixed: true }); time.shots = shots;
+    const shots = up(n1 / geo.pairs), k = shots / n1, use = geo.mass + geo.scrap * (1 - (val.regrind ?? 0) / 100); buy(A, 'ABS 粒料（含水口料）', n1, use * k / 1000, 'kg', 'mat'); const h = val.cycle / 3600 * k; /* 按整模计 */ time.machine = h * 3600;
+    if (val.machine !== undefined) line(A, '注塑机台时', n1, h, '时', val.machine); if (val.moldPrice !== undefined) line(A, '模具', Math.max(1, Math.ceil(shots / val.moldLife - 1e-9)), 1, '套', val.moldPrice, { fixed: true }); time.shots = shots;
   }
   if (proc === 'pour') { const m = r.parts.filter(q => ['壳体', '内腔', '内部结构'].includes(q.name) || /孔$/.test(q.name) && q.name !== '穿线孔').reduce((s, q) => s + q.m, 0); buy(A, `${plain(p.material)} 原料`, n1, m * (1 + (val.waste ?? 0) / 100) / 1000, 'kg', 'mat'); if (val.moldPrice !== undefined && val.moldLife > 0) line(A, '浇注模具', Math.max(1, Math.ceil(n1 / val.moldLife - 1e-9)), 1, '副', val.moldPrice, { fixed: true }); work(A, '浇注和修边', n1, 'partMin'); }
   if (proc === 'carve') { buy(A, '木料毛坯', n1, 1, '只', 'blank'); work(A, '加工', n1, 'partMin'); }
@@ -67,7 +68,12 @@ export function compute(r, mode, proc, geo, v, qty = null) {
   // 整包购买的实际支出，人工不算现金
   const cash = lines.filter(q => !q.labour && !q.over).reduce((s, q) => s + (q.pack ? q.packs * q.pack.price : q.cost), 0), stages = [A, B, C, D, '其他'].map(s => [s, lines.filter(q => q.stage === s).reduce((a, q) => a + q.cost, 0) / Q]).filter(q => q[1] > 0);
   const scrap = 1 - y1 * y2 * y3 * y4, lost = total - compute0(lines, Q);
-  return { groups, missing: [...new Set(missing)], val, Q, lines, stages, total, unit, fixed, variable, cash, sale, margin: sale ? (sale - unit) / sale : null, breakEven: sale > variable ? fixed / (sale - variable) : null, input: { n1, n2, n3, n4 }, pass: 1 - scrap, lost: Math.max(0, lost) / Q, time };
+  return { groups, missing: [...new Set(missing)], val, Q, lines, stages, total, unit, fixed, variable, cash, sale, margin: sale ? (sale - unit) / sale : null, breakEven: sale && qty === null ? breakEven(r, mode, proc, geo, v, sale) : null, input: { n1, n2, n3, n4 }, pass: 1 - scrap, lost: Math.max(0, lost) / Q, time };
+}
+/** 保本数量：从下限往上找第一个收入够付总成本的数量。模具到寿命要再买一套，所以不能用一次除法。 */
+function breakEven(r, mode, proc, geo, v, sale) {
+  const gain = sale - compute(r, mode, proc, geo, v, 1e6).variable; if (gain <= 0) return null; let q = 1;
+  for (let i = 0; i < 3000 && q < 1e7; i++) { const c = compute(r, mode, proc, geo, v, q); if (sale * q >= c.total - 1e-6) return q; q = Math.max(q + 1, Math.ceil(c.fixed / gain - 1e-6)); } return null;
 }
 /** 假设没有报废时的总成本，用来看报废摊到每只多少钱。 */
 const compute0 = (lines, Q) => lines.reduce((s, q) => s + (q.fixed || q.over ? q.cost : q.cost * Q / q.n), 0);

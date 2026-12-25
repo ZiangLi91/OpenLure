@@ -8,7 +8,7 @@ import { clashes, ringSeats } from '../cad/solid.js';
 import { sheetToDXF, sheetToPDF, sheetToSVG } from '../cad/export.js';
 import { zip } from '../cad/zip.js';
 import { lineChart } from './charts.js';
-import { costPanel, costProc, showCost } from './cost.js';
+import { costMode, costPanel, costProc, showCost } from './cost.js';
 import { el, group, note, numberRow, pickRow, save, store } from './dom.js';
 import { FINISH_FIELDS, finishPanel, fittingTable, LEGACY } from './finish.js';
 import { createScene } from './scene.js';
@@ -204,6 +204,7 @@ function showCostTab() {
   const geo = costGeo(), proc = costProc(lure), box = $('costview'), need = proc === 'inject' ? needMold : needPrint; $('charts').replaceChildren();
   if (!geo.ready) { box.replaceChildren(el('p', { className: 'wait', textContent: '正在按实体模型计算用料……' })); numbers(); warn([]); const again = () => { if (tab === 'cost') redraw(); }; need().then(again, again); return; }
   if (geo.error) { box.replaceChildren(el('p', { className: 'wait', textContent: `算不出用料：${geo.error}` })); numbers(); warn([]); return; }
+  if (costMode() === 'factory' && lure.inner) for (const [n, at, now] of [[needPrint, printed, printKey()], [needMold, molded, moldKey()]]) if (at?.key !== now) { const again = () => { if (tab === 'cost') render(); }; n().then(again, again); } // 另一种做法的用料，画对比曲线要用
   showCost({ lure, geo, table: box, charts: $('charts'), numbers, NUM, warn: list => warn([proc === 'inject' && params.material !== 'abs' && `注塑按 ABS 计算，设计页选的是${MATERIALS[params.material].name}。`, ...lure.warnings, ...list]) });
 }
 function showCast() {

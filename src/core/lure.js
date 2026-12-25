@@ -112,7 +112,7 @@ export function evaluate(input) {
     if (!slide) return fixed;
     return combine([fixed2part(fixed), { m: slide.m, r: [slide.x0 + (slide.x1 - slide.x0) * s, 0, slide.z], I: [[slide.k, 0, 0], [0, slide.kt, 0], [0, 0, slide.kt]] }]);
   };
-  const cb = (() => { const b = meshIntegrals(outer), it = [{ V: b.V + coat.V, c: b.c }]; if (lineRing) it.push({ V: lineRing.m / 7.85 * 1000, c: eyeR }); if (wet) it.push(wet); for (const h of hooks) it.push({ V: h.m / 7.85 * 1000, c: h.r }); const v = it.reduce((s, q) => s + q.V, 0); return [0, 1, 2].map(i => it.reduce((s, q) => s + q.V * q.c[i], 0) / v); })();
+  const cb = (() => { const b = meshIntegrals(outer), it = [{ V: b.V, c: b.c }]; if (coat.V) it.push({ V: coat.V, c: coat.r }); if (lineRing) it.push({ V: lineRing.m / 7.85 * 1000, c: eyeR }); if (wet) it.push(wet); for (const h of hooks) it.push({ V: h.m / 7.85 * 1000, c: h.r }); const v = it.reduce((s, q) => s + q.V, 0); return [0, 1, 2].map(i => it.reduce((s, q) => s + q.V * q.c[i], 0) / v); })();
   return { ok: !errors.length, errors, warnings: [...new Set(warnings)], p, outer, inner: cavity ? inner : null, lip: l, hooks, tangle, lineRing, coat, weights, slide, eye: eyeR, onLip, eyeU, lipWet: wet, parts, fixed, front: state(0), rear: state(1), state, V, cb, area: wettedArea(outer) };
 }
 /** 三层涂料的干膜密度 g/cm³，按常见范围取的假设值；以自己的称重为准。 */
@@ -157,11 +157,12 @@ export function rest(r, mass, rho) {
   const under = Math.atan2(r.cb[0] - mass.c[0], r.cb[2] - mass.c[2]); // 重心落到浮心正下方时的俯仰
   if (net >= 0) return { floats: false, net, pitch: under, BG: r.cb[2] - mass.c[2] };
   const N = 160, secs = Array.from({ length: N }, (_, i) => { const q = section(r.p, (i + 0.5) / N); return { x: q.x, poly: Array.from({ length: 40 }, (_, j) => ringPoint(q, r.p.n, j / 40)) }; }), dx = r.p.L / N;
-  const swell = 1 + r.coat.V / meshIntegrals(r.outer).V, extra = [...(r.lineRing ? [{ V: r.lineRing.m / 7.85 * 1000, c: r.eye }] : []), ...(r.lipWet ? [r.lipWet] : []), ...r.hooks.map(h => ({ V: h.m / 7.85 * 1000, c: h.r }))];
+  const hull = meshIntegrals(r.outer), swell = 1 + r.coat.V / hull.V, off = r.coat.V ? r.coat.r.map((v, i) => (v - hull.c[i]) * r.coat.V / (hull.V * swell)) : [0, 0, 0], extra = [...(r.lineRing ? [{ V: r.lineRing.m / 7.85 * 1000, c: r.eye }] : []), ...(r.lipWet ? [r.lipWet] : []), ...r.hooks.map(h => ({ V: h.m / 7.85 * 1000, c: h.r }))];
   const need = mass.m / rho * 1e6;
   const at = (th, d) => { // 水面：x sinθ + z cosθ = d
     const s = Math.sin(th), c = Math.cos(th); let V = 0, mx = 0, mz = 0, Iw = 0, Ay = 0;
     for (const q of secs) { const k = cutSection(q.poly, (d - q.x * s) / c); k.A *= swell; k.S *= swell; V += k.A * dx; mx += k.A * dx * q.x; mz += k.S * dx; Iw += k.w ** 3 / 12 * dx / c; Ay += k.w * dx; }
+    mx += V * off[0]; mz += V * off[2]; // 涂层形心和身体形心不重合
     for (const e of extra) if (e.c[0] * s + e.c[2] * c < d) { V += e.V; mx += e.V * e.c[0]; mz += e.V * e.c[2]; }
     return { V, x: mx / V, z: mz / V, Iw, Ay };
   };

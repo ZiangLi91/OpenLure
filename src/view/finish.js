@@ -4,7 +4,7 @@ import { FINISH, PATTERNS, SCHEMES } from '../core/paint.js';
 import { el, group, note, pickRow } from './dom.js';
 
 const mm = (key, label, min, max, step = 0.5) => ({ key, label, min, max, step, unit: 'mm' });
-export const HOOK_FIELDS = [1, 2, 3].map(i => [mm(`hook${i}X`, '离饵头', 0, 220), { key: `hook${i}M`, label: '自填重量（钩加环）', min: 0, max: 12, step: 0.01, unit: 'g' }]);
+export const HOOK_FIELDS = [1, 2, 3].map(i => [mm(`hook${i}X`, '离饵头', 0, 220), { key: `hook${i}M`, label: '自填重量（不含开口环）', min: 0, max: 12, step: 0.01, unit: 'g' }]);
 export const PAINT_FIELDS = [
   { key: 'pSize', label: '图案大小', min: 1, max: 12, step: 0.1, unit: 'mm' }, { key: 'pNum', label: '图案个数', min: 1, max: 30, step: 1, unit: '个' }, { key: 'pHeadU', label: '头色长度（占全长，0 为没有）', min: 0, max: 0.5, step: 0.01, unit: '' }, { key: 'eyeD', label: '眼睛贴直径', min: 2, max: 14, step: 0.5, unit: 'mm' }];
 export const COAT_FIELDS = [['coatP', '底漆干膜'], ['coatC', '色漆干膜'], ['coatT', '面漆干膜']].map(([key, label]) => ({ key, label, min: 0, max: 600, step: 5, unit: 'µm' }));

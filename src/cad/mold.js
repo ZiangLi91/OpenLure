@@ -54,7 +54,7 @@ export function buildInjectionMold(r, opt = {}) {
   // 排气：饵头、饵尾和饵背，浅槽接到通向镶件外的深槽
   const vents = []; const box = (xa, ya, xb, yb, h) => vents.push(Manifold.cube([Math.abs(xb - xa), Math.abs(yb - ya), h]).translate([Math.min(xa, xb), Math.min(ya, yb), 0]));
   for (const q of at) { const gy = q.y + q.s * (top + 4), hx = bx / 2 + 1; box(q.x < 0 && o.pairs > 1 ? -hx : q.x - L / 2 - 4, gy, q.x < 0 || o.pairs === 1 ? q.x + L / 2 + 4 : hx, gy + q.s * 2, 0.5); if (o.pairs === 1) box(-hx, gy, hx, gy + q.s * 2, 0.5); else if (q.x > 0) box(q.x - L / 2 - 4, gy, hx, gy + q.s * 2, 0.5);
-    for (const s of [0.12, 0.5, 0.85]) { const x = q.x + (0.5 - s) * L, e = section(p, s).top * k, y = q.y + q.s * (e - 0.2); box(x - 2.5, y, x + 2.5, y + q.s * 1.5, ABS.vent); box(x - 2.5, y + q.s * 1.5, x + 2.5, gy + q.s * 0.5, 0.5); }
+    for (const s of [0.12, 0.5, 0.85]) { const x = q.x + (0.5 - s) * L, e = [-1, 0, 1].map(d => section(p, Math.min(0.99, Math.max(0.01, s + d * 2.6 / L))).top * k).concat(p.um > s - 2.6 / L && p.um < s + 2.6 / L ? section(p, p.um).top * k : []), y = q.y + q.s * (Math.min(...e) - 0.2), far = q.y + q.s * (Math.max(...e) + 1.3); /* 槽宽范围内轮廓最高处再往外 1.3 才变深 */ box(x - 2.5, y, x + 2.5, far, ABS.vent); box(x - 2.5, far, x + 2.5, gy + q.s * 0.5, 0.5); }
     for (const e of [-1, 1]) { const x = q.x + e * (L / 2 - 0.2); box(x, q.y - 2.5, x + e * 1.5, q.y + 2.5, ABS.vent); box(x + e * 1.5, q.y - 2.5, x + e * 3.5, gy, 0.5); } }
   const wA = Manifold.union(coolA.map(y => cyl(o.cool, [-bx, y, cz], [bx, y, cz]))), wB = Manifold.union(coolB.map(y => cyl(o.cool, [-bx, y, czB], [bx, y, czB])));
   const allParts = Manifold.union(parts), allOuter = Manifold.union(outers), feed = Manifold.union([runner, ...gates]);
@@ -65,7 +65,8 @@ export function buildInjectionMold(r, opt = {}) {
   const clamp = (areaP + Math.max(0, areaR)) * ABS.pressure * 1.15 / 1000;
   const uc = Math.max(check.left.undercut, check.right.undercut); if (uc > 0.002) notes.push(`有 ${(uc * 100).toFixed(1)}% 的投影面积存在倒扣，需要改结构或加滑块。`);
   if (p.wall < 1.14) notes.push(`壁厚 ${p.wall} mm，低于 ABS 注塑常用的 1.14 mm 下限，远端可能打不满。`); if (p.wall > 3.56) notes.push('壁厚超过 ABS 常用上限 3.56 mm，容易缩水。');
-  const spacing = coolB.length > 1 ? Math.min(...coolB.flatMap((a, i) => coolB.slice(i + 1).map(c => Math.abs(a - c)))) : 0;
+  const gapOf = c => c.length > 1 ? Math.min(...c.flatMap((a, i) => c.slice(i + 1).map(e => Math.abs(a - e)))) : Infinity, spacing = Number.isFinite(gapOf(coolB)) ? gapOf(coolB) : 0;
+  for (const [n, c, hole] of [['定模', coolA, spr.d1], ['动模', coolB, Math.min(D, 6)]]) { if (gapOf(c) < o.cool + 3) notes.push(`${n}相邻水道之间的钢料不足 3 mm，会漏水或开裂。请减小水道直径。`); if (c.some(y => Math.abs(y) < (o.cool + hole) / 2 + 3)) notes.push(`${n}水道离中心的主流道或拉料杆孔不足 3 mm，会打穿。请减小水道直径。`); }
   const cutX = o.pairs === 1 ? 0 : P, slice = m => m.rotate([0, -90, 0]).slice(cutX).toPolygons().map(q => q.map(([a, y]) => [y, -a])), plan = (m, z) => m.slice(z).toPolygons().map(q => q.map(v => [...v]));
   const fix = m => slice(m); // 截面坐标：(y, z)
   // 局部放大：一对型腔附近
