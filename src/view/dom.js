@@ -9,6 +9,7 @@ export const pickRow = (label, id, options, value, onchange) => {
   const s = el('select', { id }); for (const [k, n] of options) s.append(new Option(n, k)); s.value = value; s.onchange = () => onchange(s.value);
   return el('div', { className: 'row pick' }, el('label', { textContent: label, htmlFor: id }), s);
 };
+export const note = textContent => el('p', { className: 'note', textContent });
 export const group = (name, ...kids) => el('fieldset', {}, el('legend', { textContent: name }), ...kids);
 export const store = (key, init) => { let v = init; try { const s = JSON.parse(localStorage.getItem(key)) || {}; for (const k in init) if (typeof s[k] === typeof init[k] && (typeof init[k] !== 'number' || Number.isFinite(s[k]))) v[k] = s[k]; } catch { /* 忽略 */ } return [v, () => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* 忽略 */ } }]; };
 export function save(blob, name) { const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }

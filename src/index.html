@@ -14,14 +14,15 @@
 </header>
 <main>
   <section id="stage" aria-label="画面">
-    <div id="view" data-for="design swim"></div>
+    <div id="view" data-for="design finish swim"></div>
     <canvas id="flight" data-for="cast" aria-label="抛投轨迹"></canvas>
     <canvas id="flow" data-for="cfd" aria-label="流场切面"></canvas>
     <div id="sheet" data-for="make"></div>
+    <div id="costview" data-for="cost"></div>
     <article id="basis" data-for="basis">/*BASIS*/</article>
-    <div id="tools" data-for="design cast swim">
+    <div id="tools" data-for="design finish cast swim">
       <button id="through" data-for="design swim" aria-pressed="true">透视内部</button>
-      <button id="home" data-for="design swim">复位视角</button>
+      <button id="home" data-for="design finish swim">复位视角</button>
       <div class="seg" role="group" id="slideSeg" aria-label="移动配重位置" data-for="design"><button data-s="0" aria-pressed="true">配重在前</button><button data-s="1" aria-pressed="false">配重在后</button></div>
       <button id="water" data-for="design" aria-pressed="false">放进静水</button>
       <div id="player" data-for="cast swim" hidden><button id="play">播放</button><input id="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="回放位置"><select id="rate" aria-label="回放速度"><option value="1">原速</option><option value="0.25">慢放 1/4</option><option value="0.1">慢放 1/10</option></select><span id="clock"></span></div>

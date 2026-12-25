@@ -1,5 +1,6 @@
 // 重新算一遍 docs/validation.md 里的主要数字。约需两分钟。用法：npm run validate
-import { evaluate, PRESETS, WATER } from '../src/core/lure.js';
+import { evaluate, WATER } from '../src/core/lure.js';
+import { CRANK_V1 } from './cases.mjs';
 import { addedMass, lureAddedMass } from '../src/physics/panel.js';
 import { fluidForces, hydroModel } from '../src/physics/forces.js';
 import { quat, rotation } from '../src/physics/dynamics.js';
@@ -26,4 +27,4 @@ const cold = { rho: 999.7, nu: 1.307e-6 }, r = lure(), a = 10 * Math.PI / 180;
   console.log(`   侧向力 ${f(F[1] * 1e3, 1)}/${f(q[1] * 1e3, 1)} mN  下压力 ${f(-F[2] * 1e3, 1)}/${f(-q[2] * 1e3, 1)} mN  轴向阻力 ${f(-F[0] * 1e3, 1)}/${f(-q[0] * 1e3, 1)} mN  偏航力矩 ${f((body(o.M)[2] + c * F[1]) * 1e6, 0)}/${f((q[5] + munk) * 1e6, 0)} µN·m`);
 }
 console.log('4. 快速模型的摆动');
-for (const [name, q, fluid, speed] of [['63 mm 米诺（论文实验约 5–6 Hz）', r, cold, 1], ['小胖子模板', evaluate(PRESETS.crank.p), WATER.fresh, 0.5]]) { const s = tow(q, lureAddedMass(q), fluid, { speed, time: 6 }), k = s.frames.filter(v => v.t > 2.7), t = k.map(v => v.t); console.log(`   ${name}：偏航 ${f(dominant(t, k.map(v => v.yaw)).f, 1)} Hz ±${f(s.yawAmp, 0)}°，横滚 ${f(dominant(t, k.map(v => v.roll)).f, 1)} Hz ±${f(s.rollAmp, 0)}°，俯仰 ${f(s.pitchFreq, 1)} Hz`); }
+for (const [name, q, fluid, speed] of [['63 mm 米诺（论文实验约 5–6 Hz）', r, cold, 1], ['小胖子模板', evaluate(CRANK_V1), WATER.fresh, 0.5]]) { const s = tow(q, lureAddedMass(q), fluid, { speed, time: 6 }), k = s.frames.filter(v => v.t > 2.7), t = k.map(v => v.t); console.log(`   ${name}：偏航 ${f(dominant(t, k.map(v => v.yaw)).f, 1)} Hz ±${f(s.yawAmp, 0)}°，横滚 ${f(dominant(t, k.map(v => v.roll)).f, 1)} Hz ±${f(s.rollAmp, 0)}°，俯仰 ${f(s.pitchFreq, 1)} Hz`); }

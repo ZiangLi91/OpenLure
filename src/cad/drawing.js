@@ -50,10 +50,10 @@ export function drawingSheet(r, info = {}) {
   // 部件表
   const bxr = 252; let yy = 176; const put = (a, b) => { text(bxr, yy, a, 2.9); text(bxr + 34, yy, b, 2.9); yy -= 5; }, fromNose = x => f1(p.L / 2 - x);
   text(bxr, yy + 1, '部件和位置（离饵头 / 离轴线高度）', 3.6); yy -= 6;
-  put('拴线环', r.onLip ? `舌板上，离舌板根部 ${f1(r.eyeU)}` : `${fromNose(r.eye[0])} / ${f1(r.eye[2])}`); for (const h of r.hooks) put(h.name + '吊环', `${fromNose(h.eye[0])} / ${f1(h.eye[2])}，钩重 ${f2(h.m)} g`);
+  put('拴线环', r.onLip ? `舌板上，离舌板根部 ${f1(r.eyeU)}` : `${fromNose(r.eye[0])} / ${f1(r.eye[2])}`); for (const h of r.hooks) { put(h.name + '吊环', `${fromNose(h.eye[0])} / ${f1(h.eye[2])}，钩和环 ${f2(h.m)} g`); put('　型号', `${h.kind === 'single' ? '单钩' : '三本钩'} ${h.label}${h.ring ? `；环 ${h.ring.label}` : ''}`); }
   for (const w of r.weights) put(w.name, `${fromNose(w.r[0])} / ${f1(w.r[2])}，${MATERIALS[p.wMat].name} ${f2(w.m)} g，⌀${f2(w.D)}`);
   if (r.slide) { const s = r.slide; put('移动配重', `${MATERIALS[p.sMat].name} ⌀${f1(s.D)}×${s.N}，共 ${f2(s.m)} g`); put('　前 / 后止点', `${fromNose(s.x0)} / ${fromNose(s.x1)}，高度 ${f1(s.z)}`); }
   put('重心', `${fromNose(r.front.c[0])} / ${f2(r.front.c[2])}${r.slide ? `；配重在后 ${fromNose(r.rear.c[0])}` : ''}`); put('浮心', `${fromNose(r.cb[0])} / ${f2(r.cb[2])}`); put('排水体积', `${f2(r.V / 1000)} cm³`); if (r.inner) put('壁厚', f2(p.wall));
-  ['技术要求（建议值，投产前由工艺人员确认）', '1. 未注线性尺寸公差按 GB/T 1804-m；左右对称。', '2. 对开粘合或超声波焊接后做气密检查。', '3. 重量和重心为计算值，未计涂装、胶和内部隔板。', '4. 由 OpenLure 按设计参数生成，未经实物校准。'].forEach((s, i) => text(240, 92 - 6 * i, s, i ? 2.9 : 3.6));
+  ['技术要求（建议值，投产前由工艺人员确认）', '1. 未注线性尺寸公差按 GB/T 1804-m；左右对称。', '2. 对开粘合或超声波焊接后做气密检查。', `3. 重量和重心为计算值，${r.coat.m ? `已计涂层 ${f2(r.coat.m)} g` : '未计涂装'}，未计胶水。`, '4. 由 OpenLure 按设计参数生成，未经实物校准。'].forEach((s, i) => text(240, 92 - 6 * i, s, i ? 2.9 : 3.6));
   return { items, scale: S };
 }

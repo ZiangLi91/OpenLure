@@ -14,7 +14,7 @@ export function sheetToSVG({ items }) {
     if (i.t === 'line') out.push(`<path d="M${n3(i.x1)} ${n3(H - i.y1)}L${n3(i.x2)} ${n3(H - i.y2)}" ${st}/>`);
     else if (i.t === 'circle') out.push(`<circle cx="${n3(i.x)}" cy="${n3(H - i.y)}" r="${n3(i.R)}" ${st}/>`);
     else if (i.t === 'arc') { const q = a => `${n3(i.x + i.R * Math.cos(a))} ${n3(H - i.y - i.R * Math.sin(a))}`; out.push(`<path d="M${q(i.a0)}A${n3(i.R)} ${n3(i.R)} 0 ${i.a1 - i.a0 > Math.PI ? 1 : 0} 0 ${q(i.a1)}" ${st}/>`); }
-    else if (i.t === 'fill') out.push(`<path d="M${i.pts.map(q => `${n3(q[0])} ${n3(H - q[1])}`).join('L')}Z" fill="#000"/>`);
+    else if (i.t === 'fill') out.push(`<path d="M${i.pts.map(q => `${n3(q[0])} ${n3(H - q[1])}`).join('L')}Z" fill="${i.rgb || '#000'}"/>`);
     else out.push(`<text x="${n3(i.x)}" y="${n3(H - i.y)}" font-size="${i.h}" text-anchor="${i.align === 'center' ? 'middle' : 'start'}"${i.rot ? ` transform="rotate(${-i.rot} ${n3(i.x)} ${n3(H - i.y)})"` : ''} fill="#000">${esc(i.s)}</text>`);
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SHEET.w} ${H}" width="${SHEET.w}mm" height="${H}mm" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif"><rect width="100%" height="100%" fill="#fff"/>${out.join('')}</svg>`;
@@ -36,7 +36,7 @@ export function sheetToDXF({ items, scale }) {
     if (i.t === 'line') { if (i.x1 !== i.x2 || i.y1 !== i.y2) put(0, 'LINE', 8, i.layer, 10, i.x1 * k, 20, i.y1 * k, 11, i.x2 * k, 21, i.y2 * k); }
     else if (i.t === 'circle') put(0, 'CIRCLE', 8, i.layer, 10, i.x * k, 20, i.y * k, 40, i.R * k);
     else if (i.t === 'arc') put(0, 'ARC', 8, i.layer, 10, i.x * k, 20, i.y * k, 40, i.R * k, 50, deg(i.a0), 51, deg(i.a1));
-    else if (i.t === 'fill') { const [a, b, c] = i.pts; put(0, 'SOLID', 8, i.layer, 10, a[0] * k, 20, a[1] * k, 11, b[0] * k, 21, b[1] * k, 12, c[0] * k, 22, c[1] * k, 13, c[0] * k, 23, c[1] * k); }
+    else if (i.t === 'fill') { if (i.rgb) continue; const [a, b, c] = i.pts; put(0, 'SOLID', 8, i.layer, 10, a[0] * k, 20, a[1] * k, 11, b[0] * k, 21, b[1] * k, 12, c[0] * k, 22, c[1] * k, 13, c[0] * k, 23, c[1] * k); }
     else { put(0, 'TEXT', 8, i.layer, 10, i.x * k, 20, i.y * k, 40, i.h * k, 1, uni(i.s), 50, i.rot, 7, 'CN'); if (i.align === 'center') put(72, 1, 11, i.x * k, 21, i.y * k); }
   }
   put(0, 'ENDSEC', 0, 'EOF');
@@ -60,7 +60,7 @@ export async function sheetToPDF({ items }) {
       c.push(`${q(a0).map(n).join(' ')} m`);
       for (let j = 0; j < m; j++) { const a = a0 + d * j, b = a + d, [x0, y0] = q(a), [x1, y1] = q(b); c.push([x0 - h * Math.sin(a), y0 + h * Math.cos(a), x1 + h * Math.sin(b), y1 - h * Math.cos(b), x1, y1].map(n).join(' ') + ' c'); }
       c.push('S');
-    } else if (i.t === 'fill') c.push(i.pts.map((q, j) => `${n(q[0])} ${n(q[1])} ${j ? 'l' : 'm'}`).join(' ') + ' f');
+    } else if (i.t === 'fill') { const rgb = i.rgb ? [1, 3, 5].map(j => (parseInt(i.rgb.slice(j, j + 2), 16) / 255).toFixed(3)).join(' ') : null; c.push(`${rgb ? `${rgb} rg ` : ''}${i.pts.map((q, j) => `${n(q[0])} ${n(q[1])} ${j ? 'l' : 'm'}`).join(' ')} f${rgb ? ' 0 g' : ''}`); }
     else {
       const key = `${i.h}|${i.s}`;
       if (!cache.has(key)) {
