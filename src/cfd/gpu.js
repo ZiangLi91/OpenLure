@@ -7,7 +7,7 @@ const SCALE = 1e6; // 力的定点放大倍数：总和上限约 2147 格子单�
 const PARAMS = `struct P { n: vec4<i32>, mn: vec4<i32>, mo: vec4<f32>, a: vec4<f32>, // a: tau, U, 水平切面的高度, 自由运动标志
  c: vec4<f32>, eye: vec4<f32>, cb: vec4<f32>, anchor: vec4<f32>, // c.w 质量, eye.w 线刚度, cb.w 体积, anchor.w 线长
  k: vec4<f32>, // 线阻尼、重力、虚拟质量、固体格内的流体体积
- Iw: array<vec4<f32>, 3>, Minv: array<vec4<f32>, 3>, If: vec4<f32>, hk: array<vec4<f32>, 2>, Ii: vec4<f32> };`;
+ Iw: array<vec4<f32>, 3>, Minv: array<vec4<f32>, 3>, If: vec4<f32>, hk: array<vec4<f32>, 3>, Ii: vec4<f32> };`;
 const BODY = 'struct B { pos: vec4<f32>, q: vec4<f32>, v: vec4<f32>, w: vec4<f32>, a: vec4<f32>, al: vec4<f32>, f: vec4<f32>, t: vec4<f32>, fs: vec4<f32>, ts: vec4<f32> };'; // fs、ts：累计的力和力矩，用来取平均
 const ROT = `fn rotm(q: vec4<f32>) -> mat3x3<f32> { let w=q.x; let x=q.y; let y=q.z; let z=q.w;
  return mat3x3<f32>(vec3(1.0-2.0*(y*y+z*z),2.0*(x*y+w*z),2.0*(x*z-w*y)),vec3(2.0*(x*y-w*z),1.0-2.0*(x*x+z*z),2.0*(y*z+w*x)),vec3(2.0*(x*z+w*y),2.0*(y*z-w*x),1.0-2.0*(x*x+y*y))); }`;
@@ -52,7 +52,7 @@ const MOVE = `${PARAMS}${BODY}${ROT}
  b.f=vec4(F,0.0); b.t=vec4(M,b.t.w); b.fs+=vec4(F,1.0); b.ts+=vec4(M,0.0);
  if (p.a.w<0.5) { return; }
  let R=rotm(b.q); let RT=transpose(R); let e=R*(p.eye.xyz-p.c.xyz); let ww=R*b.w.xyz; let ve=b.v.xyz+cross(ww,e);
- for (var i=0; i<2; i++) { let o=R*(p.hk[i].xyz-p.c.xyz); let vr=b.v.xyz+cross(ww,o)+vec3<f32>(p.a.y,0.0,0.0); let D=-p.hk[i].w*length(vr)*vr; F+=D; M+=cross(o,D); }
+ for (var i=0; i<3; i++) { let o=R*(p.hk[i].xyz-p.c.xyz); let vr=b.v.xyz+cross(ww,o)+vec3<f32>(p.a.y,0.0,0.0); let D=-p.hk[i].w*length(vr)*vr; F+=D; M+=cross(o,D); }
  let d=p.anchor.xyz-b.pos.xyz-e; let len=length(d); let u=d/len; var T=0.0;
  if (len>p.anchor.w) { T=max(0.0,p.eye.w*(len-p.anchor.w)-p.k.x*dot(u,ve)); } b.f.w=T; b.t.w=u.z*T; b.ts.w+=T;
  let m=p.c.w; let V=p.cb.w; let mv=p.k.z; let gB=V*p.k.y; let Tq=cross(e,u*T)+cross(R*(p.cb.xyz-p.c.xyz),vec3<f32>(0.0,0.0,gB));
@@ -85,11 +85,11 @@ export class GpuLattice {
     const U = GPUBufferUsage, buf = (size, usage) => dev.createBuffer({ size, usage }), st = U.STORAGE | U.COPY_DST | U.COPY_SRC;
     g.f = [buf(need, st), buf(need, st)]; const e = equilibrium(1, [-s.U, 0, 0]), one = new Float32Array(N); for (let i = 0; i < 19; i++) { one.fill(e[i]); for (const b of g.f) dev.queue.writeBuffer(b, 4 * i * N, one); }
     g.E = buf(4 * s.map.eps.length, st); dev.queue.writeBuffer(g.E, 0, s.map.eps);
-    const P = new ArrayBuffer(19 * 16), i32 = new Int32Array(P), f32 = new Float32Array(P), b = s.body, m = body;
+    const P = new ArrayBuffer(20 * 16), i32 = new Int32Array(P), f32 = new Float32Array(P), b = s.body, m = body;
     i32.set([s.nx, s.ny, s.nz, N, ...s.map.n, 0]); f32.set([...s.map.o, s.map.h, s.tau, s.U, m.c[2], 0, ...b.c, b.m, ...b.eye, m.k, ...b.cb, b.V, ...m.anchor, m.Lead, m.kc, b.g, m.mv, m.Vi], 8);
     const inv = invert(m.M); for (let j = 0; j < 3; j++) { f32.set([...b.I.map(r => r[j]), m.d[j]], 36 + 4 * j); f32.set(inv.map(r => r[j]), 48 + 4 * j); } f32.set(m.If.map((v, i) => v + m.Iv[i]), 60);
-    f32.set(m.If, 72);
-    s.hooks.slice(0, 2).forEach((h, i) => f32.set([...h.r, h.k], 64 + 4 * i));
+    f32.set(m.If, 76);
+    s.hooks.slice(0, 3).forEach((h, i) => f32.set([...h.r, h.k], 64 + 4 * i));
     g.P = buf(P.byteLength, U.UNIFORM | U.COPY_DST); dev.queue.writeBuffer(g.P, 0, P);
     g.B = buf(160, st); const B = new Float32Array(40); B.set(m.c, 0); B.set(m.q, 4); dev.queue.writeBuffer(g.B, 0, B); g.S = buf(24, st); g.O = buf(12 * s.nx * (s.nz + s.ny), st);
     const pipe = async code => { const module = dev.createShaderModule({ code }), info = await module.getCompilationInfo(), bad = info.messages.find(x => x.type === 'error'); if (bad) throw new Error(`着色器第 ${bad.lineNum} 行：${bad.message}`); return dev.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'main' } }); };

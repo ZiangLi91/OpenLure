@@ -45,10 +45,12 @@ export function hydroModel(r, N = 24) {
   return { aft, x0, L, d, eta, strips, S: r.area / 1e6, base, form, hooks, lip, aMax };
 }
 /** 鱼钩阻力：作用点（m）和 Cd·A（m²），Cd 取圆柱的 1.1。 */
-export const hookDrag = r => r.hooks.map(h => ({ r: h.eye.map((v, i) => (0.5 * v + 0.5 * h.r[i]) / 1000), A: 1.1 * hookArea(h.m) }));
+export const hookDrag = r => r.hooks.map(h => ({ r: h.eye.map((v, i) => (0.5 * v + 0.5 * h.r[i]) / 1000), A: 1.1 * (hookArea(h.hm, h.kind) + ringArea(h.ring)) }));
 /** 三本钩的迎流面积 m²（钢丝长乘直径），由重量估算：V = π/4·dw²·l。
  *  l = 120·dw（1.3 g 的钩约合线径 1.2 mm）和一半的投影比例都是估计值，不是测量值。 */
-const hookArea = m => { const V = m / 7.85e6, dw = Math.cbrt(4 * V / (120 * Math.PI)); return 120 * dw * dw * 0.5; };
+const hookArea = (m, kind) => { const n = kind === 'single' ? 45 : 120, V = m / 7.85e6, dw = Math.cbrt(4 * V / (n * Math.PI)); return n * dw * dw * 0.5; }; // 单钩只有一根钩条，长径比按 45 估计
+/** 开口环：双圈钢丝，环面方向不定，迎流面积按正对时的一半估计。 */
+const ringArea = q => q ? 0.5 * Math.PI * (q.od - q.wire) * 2 * q.wire / 1e6 : 0;
 
 /** 各部件相对流体的速度产生的力和关于原点的力矩。v、w：体坐标中的平动（相对流体）和转动速度。
  *  shed：尾涡引起的舌板压力中心横向偏移（占板宽），由 dynamics.js 的振子给出。out 长 6。 */

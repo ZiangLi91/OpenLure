@@ -37,7 +37,7 @@ test('静浮态：浮力等于重力时重心与浮心在同一条铅垂线上',
   assert.ok(h.floats && h.GM > 0); assert.ok(Math.abs(h.pitch) < Math.PI / 2);
 });
 test('真空中重心走抛物线，角动量守恒', () => {
-  const r = evaluate({ ...PRESETS.balsa.p, hook1M: 0, hook2M: 0 }), sim = new Lure(r, { rho: 0, nu: 1e-5 }, zero6());
+  const r = evaluate({ ...PRESETS.balsa.p, hookN: 0 }), sim = new Lure(r, { rho: 0, nu: 1e-5 }, zero6());
   const y = sim.state({ v: [10, 0, 10], w: [3, 5, 2] }), dy = new Float64Array(X.n); sim.deriv(0, y, dy);
   const cg = () => { const R = sim.R, c = sim.c; return [0, 1, 2].map(i => y[i] + R[3 * i] * c[0] + R[3 * i + 1] * c[1] + R[3 * i + 2] * c[2]); };
   const L = () => { // 绕重心的角动量，地面坐标
@@ -50,7 +50,7 @@ test('真空中重心走抛物线，角动量守恒', () => {
   const L1 = L(); for (let i = 0; i < 3; i++) assert.ok(Math.abs(L1[i] - L0[i]) < 1e-4 * Math.hypot(...L0));
 });
 test('配重在管内滑动并撞止点时，总动量守恒', () => {
-  const r = evaluate({ ...PRESETS.minnow.p, hook1M: 0, hook2M: 0 }), sim = new Lure(r, { rho: 0, nu: 1e-5 }, zero6());
+  const r = evaluate({ ...PRESETS.minnow.p, hookN: 0 }), sim = new Lure(r, { rho: 0, nu: 1e-5 }, zero6());
   const y = sim.state({ v: [0, 0, 0] }); sim.locked = null; y[X.sd] = -1; // 向后滑
   const P = () => { const R = sim.R, m = sim.m, B = sim.ball, w = [y[10], y[11], y[12]], c = sim.c, at = q => [y[7] + w[1] * q[2] - w[2] * q[1], y[8] + w[2] * q[0] - w[0] * q[2], y[9] + w[0] * q[1] - w[1] * q[0]]; const a = at(c), b = at([y[X.s], 0, B.z]); b[0] += y[X.sd]; const p = a.map((v, i) => m * v + B.m * b[i]); return [0, 1, 2].map(i => R[3 * i] * p[0] + R[3 * i + 1] * p[1] + R[3 * i + 2] * p[2]); };
   sim.deriv(0, y, new Float64Array(X.n)); const p0 = P(), M = sim.m + sim.ball.m; let t = 0;

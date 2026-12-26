@@ -1,6 +1,6 @@
 {
   "name": "openlure",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "假饵设计、仿真与出图：外形与配重、抛投飞行、水中泳姿、三维流场、工程图和制造文件",
   "private": true,
   "type": "module",
